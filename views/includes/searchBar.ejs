@@ -1,0 +1,53 @@
+<% const sp = typeof searchParams !== 'undefined' && searchParams ? searchParams : {}; %>
+<% const todayStr = new Date().toISOString().slice(0, 10); %>
+<form action="/listings" method="GET" class="kove-search-bar" data-date-range-form>
+  <div class="row g-0 align-items-center">
+    <div class="col-12 col-lg-4 kove-search-field">
+      <label for="search-destination">Destination</label>
+      <input
+        id="search-destination"
+        type="text"
+        name="destination"
+        value="<%= sp.destination || '' %>"
+        placeholder="City, country, or region..."
+      />
+    </div>
+    <div class="col-6 col-lg-2 kove-search-field">
+      <label for="search-checkin">Check-in</label>
+      <input
+        id="search-checkin"
+        type="date"
+        name="checkIn"
+        min="<%= todayStr %>"
+        value="<%= sp.checkIn || '' %>"
+      />
+    </div>
+    <div class="col-6 col-lg-2 kove-search-field">
+      <label for="search-checkout">Check-out</label>
+      <input
+        id="search-checkout"
+        type="date"
+        name="checkOut"
+        min="<%= todayStr %>"
+        value="<%= sp.checkOut || '' %>"
+      />
+    </div>
+    <div class="col-7 col-lg-2 kove-search-field">
+      <label for="search-guests">Guests</label>
+      <select id="search-guests" name="guests">
+        <option value="">Any guests</option>
+        <% [1,2,3,4,5,6,8,10].forEach((n) => { %>
+          <option value="<%= n %>" <%= String(sp.guests || '') === String(n) ? 'selected' : '' %>>
+            <%= n %>+ guest<%= n > 1 ? 's' : '' %>
+          </option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="col-5 col-lg-2 ps-lg-2 pt-2 pt-lg-0 text-end">
+      <button type="submit" class="btn btn-kove w-100 py-2">
+        <i class="bi bi-search me-1"></i> Search
+      </button>
+    </div>
+  </div>
+</form>
+

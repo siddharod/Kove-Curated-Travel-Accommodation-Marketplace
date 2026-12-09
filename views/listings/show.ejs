@@ -1,0 +1,377 @@
+<% layout('layouts/boilerplate') %>
+<% const isSaved = wishlistIds && wishlistIds.has(String(listing._id)); %>
+<% const todayStr = new Date().toISOString().slice(0, 10); %>
+
+<section class="container py-4">
+  <!-- Header & Actions -->
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+      <nav aria-label="Breadcrumb" class="small text-kove-muted mb-1">
+        <a href="/listings">Explore</a> /
+        <a href="/listings?category=<%= encodeURIComponent(listing.category) %>"><%= listing.category %></a> /
+        <span><%= listing.city %></span>
+      </nav>
+      <h1 class="h2 fw-bold mb-1"><%= listing.title %></h1>
+      <div class="d-flex flex-wrap align-items-center gap-3 small text-kove-secondary">
+        <span class="fw-semibold text-kove-ink">
+          <i class="bi bi-star-fill text-warning me-1"></i>
+          <%= listing.reviewCount > 0 ? listing.averageRating.toFixed(2) : 'New' %>
+          (<%= listing.reviewCount %> review<%= listing.reviewCount === 1 ? '' : 's' %>)
+        </span>
+        <span>·</span>
+        <span><i class="bi bi-geo-alt me-1"></i><%= listing.address %>, <%= listing.city %>, <%= listing.country %></span>
+      </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+      <% if (currentUser) { %>
+        <form action="/wishlist/toggle/<%= listing._id %>" method="POST" class="js-wishlist-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button
+            type="submit"
+            class="btn btn-kove-outline btn-sm js-wishlist-btn <%= isSaved ? 'saved' : '' %>"
+            aria-pressed="<%= isSaved ? 'true' : 'false' %>"
+          >
+            <i class="bi <%= isSaved ? 'bi-heart-fill text-kove-accent' : 'bi-heart' %> me-1"></i>
+            <span class="js-wishlist-label"><%= isSaved ? 'Saved' : 'Save' %></span>
+          </button>
+        </form>
+      <% } else { %>
+        <a href="/login" class="btn btn-kove-outline btn-sm">
+          <i class="bi bi-heart me-1"></i> Save
+        </a>
+      <% } %>
+
+      <% if (isOwner) { %>
+        <a href="/listings/<%= listing._id %>/edit" class="btn btn-kove-outline btn-sm">
+          <i class="bi bi-pencil me-1"></i> Edit
+        </a>
+        <form action="/listings/<%= listing._id %>?_method=DELETE" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button
+            type="submit"
+            class="btn btn-outline-danger btn-sm"
+            data-confirm-title="Delete Property"
+            data-confirm-message="Permanently delete '<%= listing.title %>'? Properties with active upcoming reservations cannot be deleted."
+            data-confirm-action="Delete Listing"
+            data-confirm-btn-class="btn-danger"
+          >
+            <i class="bi bi-trash me-1"></i> Delete
+          </button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Photo Gallery -->
+  <div class="kove-gallery-grid mb-4">
+    <div class="kove-gallery-main">
+      <img src="<%= listing.images[0].url %>" alt="<%= listing.title %> primary view" />
+    </div>
+    <div class="kove-gallery-side">
+      <div class="kove-gallery-side-item">
+        <img
+          src="<%= (listing.images[1] && listing.images[1].url) || listing.images[0].url %>"
+          alt="<%= listing.title %> interior view"
+        />
+      </div>
+      <div class="kove-gallery-side-item">
+        <img
+          src="<%= (listing.images[2] && listing.images[2].url) || listing.images[0].url %>"
+          alt="<%= listing.title %> surroundings"
+        />
+      </div>
+    </div>
+  </div>
+
+  <% if (listing.images.length > 3) { %>
+    <div class="row row-cols-2 row-cols-md-4 g-2 mb-4">
+      <% listing.images.slice(3).forEach((img, idx) => { %>
+        <div class="col">
+          <div class="rounded-3 overflow-hidden" style="aspect-ratio: 4/3;">
+            <img src="<%= img.url %>" alt="<%= listing.title %> photo <%= idx + 4 %>" class="w-100 h-100" style="object-fit: cover;" />
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <!-- Main Content + Sticky Booking Panel -->
+  <div class="row g-5 mt-1">
+    <div class="col-lg-8">
+      <!-- Host & Property Summary -->
+      <div class="d-flex justify-content-between align-items-center pb-4 border-bottom">
+        <div>
+          <h2 class="h4 fw-bold mb-1"><%= listing.propertyType %> hosted by <%= listing.host.fullName %></h2>
+          <p class="text-kove-secondary mb-0">
+            <%= listing.maxGuests %> guest<%= listing.maxGuests > 1 ? 's' : '' %> ·
+            <%= listing.bedrooms %> bedroom<%= listing.bedrooms === 1 ? '' : 's' %> ·
+            <%= listing.bathrooms %> bathroom<%= listing.bathrooms === 1 ? '' : 's' %>
+          </p>
+        </div>
+        <div class="kove-avatar-circle" style="width: 52px; height: 52px; font-size: 1.15rem;">
+          <% if (listing.host.avatar && listing.host.avatar.url) { %>
+            <img src="<%= listing.host.avatar.url %>" alt="<%= listing.host.fullName %>" />
+          <% } else { %>
+            <%= listing.host.fullName.charAt(0).toUpperCase() %>
+          <% } %>
+        </div>
+      </div>
+
+      <!-- Description -->
+      <div class="py-4 border-bottom">
+        <h3 class="h5 fw-bold mb-3">About this stay</h3>
+        <p class="text-kove-secondary mb-0" style="white-space: pre-line;"><%= listing.description %></p>
+      </div>
+
+      <!-- Amenities -->
+      <div class="py-4 border-bottom">
+        <h3 class="h5 fw-bold mb-3">What this place offers</h3>
+        <% if (listing.amenities && listing.amenities.length > 0) { %>
+          <div class="row row-cols-1 row-cols-sm-2 g-3">
+            <% listing.amenities.forEach((amenity) => { %>
+              <div class="col d-flex align-items-center gap-2">
+                <i class="bi <%= AMENITY_ICONS[amenity] || 'bi-check2' %> fs-5 text-kove-accent"></i>
+                <span><%= amenity %></span>
+              </div>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="text-kove-muted small mb-0">Standard essential amenities included.</p>
+        <% } %>
+      </div>
+
+      <!-- Map Section -->
+      <div class="py-4 border-bottom">
+        <h3 class="h5 fw-bold mb-1">Where you'll be</h3>
+        <p class="text-kove-secondary small mb-3">
+          <%= listing.address %>, <%= listing.city %>, <%= listing.country %>
+          <span class="text-kove-muted">(Approximate area shown for host privacy)</span>
+        </p>
+        <div
+          id="listingDetailMap"
+          class="kove-map-detail"
+          data-lat="<%= listing.geometry.coordinates[1] %>"
+          data-lng="<%= listing.geometry.coordinates[0] %>"
+          data-title="<%= listing.city %>, <%= listing.country %>"
+        ></div>
+      </div>
+
+      <!-- Reviews Section -->
+      <div class="py-4" id="reviews">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h3 class="h5 fw-bold mb-0">
+            <i class="bi bi-star-fill text-warning me-1"></i>
+            <%= listing.reviewCount > 0 ? `${listing.averageRating.toFixed(2)} · ${listing.reviewCount} Review${listing.reviewCount === 1 ? '' : 's'}` : 'No reviews yet' %>
+          </h3>
+        </div>
+
+        <% if (eligibleBookingForReview) { %>
+          <div class="kove-surface p-4 mb-4 bg-kove-subtle border-0">
+            <h4 class="h6 fw-bold mb-2">Share your experience from your stay</h4>
+            <p class="small text-kove-secondary mb-3">
+              You stayed from <%= formatDateDisplay(eligibleBookingForReview.checkIn) %> to <%= formatDateDisplay(eligibleBookingForReview.checkOut) %>.
+            </p>
+            <form action="/listings/<%= listing._id %>/reviews" method="POST" class="needs-validation" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+              <input type="hidden" name="bookingId" value="<%= eligibleBookingForReview._id %>" />
+              <div class="row g-3">
+                <div class="col-sm-4">
+                  <label for="reviewRating" class="form-label">Rating</label>
+                  <select id="reviewRating" name="rating" class="form-select" required>
+                    <option value="5">5 — Exceptional</option>
+                    <option value="4">4 — Great</option>
+                    <option value="3">3 — Good</option>
+                    <option value="2">2 — Fair</option>
+                    <option value="1">1 — Poor</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label for="reviewComment" class="form-label">Your review</label>
+                  <textarea id="reviewComment" name="comment" rows="3" class="form-control" required minlength="10" maxlength="1200" placeholder="What stood out about the home, location, and host?"></textarea>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-kove btn-sm mt-3">Publish Review</button>
+            </form>
+          </div>
+        <% } %>
+
+        <% if (reviews.length > 0) { %>
+          <div class="row g-3">
+            <% reviews.forEach((review) => { const isAuthor = currentUser && String(review.author._id) === String(currentUser._id); %>
+              <div class="col-12">
+                <div class="kove-surface p-4">
+                  <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="kove-avatar-circle">
+                        <%= review.author.fullName.charAt(0).toUpperCase() %>
+                      </span>
+                      <div>
+                        <div class="fw-semibold small"><%= review.author.fullName %></div>
+                        <div class="text-kove-muted" style="font-size: 0.78rem;">
+                          <%= formatDateDisplay(review.createdAt) %>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="badge rounded-pill text-bg-light border text-dark">
+                        <i class="bi bi-star-fill text-warning me-1"></i><%= review.rating %>.0
+                      </span>
+                      <% if (isAuthor) { %>
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-link text-kove-secondary p-0 js-edit-review-btn"
+                          data-review-id="<%= review._id %>"
+                          aria-label="Edit review"
+                        >
+                          <i class="bi bi-pencil"></i>
+                        </button>
+                        <form action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=DELETE" method="POST">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                          <button
+                            type="submit"
+                            class="btn btn-sm btn-link text-danger p-0"
+                            aria-label="Delete review"
+                            data-confirm-title="Delete Review"
+                            data-confirm-message="Remove your review permanently?"
+                            data-confirm-action="Delete Review"
+                          >
+                            <i class="bi bi-trash"></i>
+                          </button>
+                        </form>
+                      <% } %>
+                    </div>
+                  </div>
+                  <p class="small text-kove-secondary mb-0"><%= review.comment %></p>
+
+                  <% if (isAuthor) { %>
+                    <form
+                      id="edit-review-form-<%= review._id %>"
+                      action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=PUT"
+                      method="POST"
+                      class="d-none mt-3 pt-3 border-top"
+                    >
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <div class="row g-2">
+                        <div class="col-sm-3">
+                          <select name="rating" class="form-select form-select-sm">
+                            <% [5,4,3,2,1].forEach((r) => { %>
+                              <option value="<%= r %>" <%= review.rating === r ? 'selected' : '' %>><%= r %> Stars</option>
+                            <% }) %>
+                          </select>
+                        </div>
+                        <div class="col-12">
+                          <textarea name="comment" rows="2" class="form-control form-control-sm" required minlength="10" maxlength="1200"><%= review.comment %></textarea>
+                        </div>
+                      </div>
+                      <button type="submit" class="btn btn-kove btn-sm mt-2">Update Review</button>
+                    </form>
+                  <% } %>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="text-kove-muted small">Be the first traveler to share a verified review after completing a stay.</p>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Booking Sidebar -->
+    <div class="col-lg-4">
+      <div class="kove-booking-panel">
+        <div class="d-flex justify-content-between align-items-baseline mb-3">
+          <div>
+            <span class="fs-4 fw-bold">$<%= listing.pricePerNight.toLocaleString() %></span>
+            <span class="text-kove-muted small">/ night</span>
+          </div>
+          <span class="small fw-semibold">
+            <i class="bi bi-star-fill text-warning me-1"></i>
+            <%= listing.reviewCount > 0 ? listing.averageRating.toFixed(1) : 'New' %>
+          </span>
+        </div>
+
+        <% if (isOwner) { %>
+          <div class="alert alert-light border small mb-3">
+            You are the host of this property. Manage reservations from your <a href="/dashboard/host" class="fw-semibold text-kove-accent">Host Dashboard</a>.
+          </div>
+        <% } else { %>
+          <form
+            id="koveBookingForm"
+            action="/listings/<%= listing._id %>/bookings"
+            method="POST"
+            data-listing-id="<%= listing._id %>"
+            data-date-range-form
+            class="needs-validation"
+            novalidate
+          >
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label for="bookingCheckIn" class="form-label">Check-in</label>
+                <input id="bookingCheckIn" name="checkIn" type="date" class="form-control" min="<%= todayStr %>" required />
+              </div>
+              <div class="col-6">
+                <label for="bookingCheckOut" class="form-label">Check-out</label>
+                <input id="bookingCheckOut" name="checkOut" type="date" class="form-control" min="<%= todayStr %>" required />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="bookingGuests" class="form-label">Guests</label>
+              <select id="bookingGuests" name="guestsCount" class="form-select" required>
+                <% for (let g = 1; g <= listing.maxGuests; g++) { %>
+                  <option value="<%= g %>"><%= g %> guest<%= g > 1 ? 's' : '' %></option>
+                <% } %>
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label for="bookingRequests" class="form-label">Note to host (optional)</label>
+              <textarea id="bookingRequests" name="specialRequests" rows="2" class="form-control form-control-sm" maxlength="500" placeholder="Estimated arrival time or travel notes..."></textarea>
+            </div>
+
+            <div id="availabilityFeedback" class="alert small py-2 d-none mb-3" role="status"></div>
+
+            <div id="priceBreakdown" class="border-top pt-3 mb-3 small d-none">
+              <div class="d-flex justify-content-between mb-1">
+                <span id="summaryNightsLabel"></span>
+                <span id="summarySubtotal"></span>
+              </div>
+              <div class="d-flex justify-content-between mb-2">
+                <span>Kove service fee (12%)</span>
+                <span id="summaryServiceFee"></span>
+              </div>
+              <div class="d-flex justify-content-between fw-bold fs-6 border-top pt-2">
+                <span>Total</span>
+                <span id="summaryTotal"></span>
+              </div>
+            </div>
+
+            <% if (currentUser) { %>
+              <button id="bookingSubmitBtn" type="submit" class="btn btn-kove w-100 py-2" data-loading-text="Confirming reservation...">
+                Reserve Stay
+              </button>
+              <p class="text-center text-kove-muted small mt-2 mb-0">Instant confirmation · Free cancellation before check-out</p>
+            <% } else { %>
+              <a href="/login" class="btn btn-kove w-100 py-2">Sign in to Reserve</a>
+            <% } %>
+          </form>
+        <% } %>
+
+        <% if (bookedDateKeys.length > 0) { %>
+          <div class="mt-3 pt-3 border-top">
+            <div class="small fw-semibold text-kove-secondary mb-1">
+              <i class="bi bi-calendar-x me-1"></i> <%= bookedDateKeys.length %> upcoming night(s) currently reserved
+            </div>
+            <div class="text-kove-muted" style="font-size: 0.76rem;">
+              Select your dates above to verify instant open availability.
+            </div>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</section>
+

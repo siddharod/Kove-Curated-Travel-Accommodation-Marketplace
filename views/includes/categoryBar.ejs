@@ -1,0 +1,17 @@
+<% const activeCat = typeof activeCategory !== 'undefined' ? activeCategory : ''; %>
+<div class="kove-category-scroll" role="navigation" aria-label="Property categories">
+  <a href="/listings" class="kove-category-pill <%= !activeCat ? 'active' : '' %>">
+    <i class="bi bi-grid"></i>
+    <span>All stays</span>
+  </a>
+  <% CATEGORIES.forEach((cat) => { const meta = CATEGORY_META[cat] || { icon: 'bi-house', label: cat }; %>
+    <a
+      href="/listings?category=<%= encodeURIComponent(cat) %>"
+      class="kove-category-pill <%= activeCat === cat ? 'active' : '' %>"
+    >
+      <i class="bi <%= meta.icon %>"></i>
+      <span><%= meta.label %></span>
+    </a>
+  <% }) %>
+</div>
+

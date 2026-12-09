@@ -1,0 +1,15 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5 text-center" style="max-width: 560px;">
+  <div class="kove-surface p-5">
+    <div class="display-3 fw-bold text-kove-accent mb-2">404</div>
+    <h1 class="h4 fw-bold mb-2">We couldn't find that destination</h1>
+    <p class="text-kove-secondary mb-4">
+      <%= typeof errorMessage !== 'undefined' && errorMessage ? errorMessage : 'The page or property you requested may have moved or been removed.' %>
+    </p>
+    <div class="d-flex justify-content-center gap-2">
+      <a href="/" class="btn btn-kove">Back to Home</a>
+      <a href="/listings" class="btn btn-kove-outline">Explore Stays</a>
+    </div>
+  </div>
+</div>
+

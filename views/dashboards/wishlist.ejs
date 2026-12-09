@@ -1,0 +1,28 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1">Saved Stays</h1>
+      <p class="text-kove-secondary mb-0">Your curated wishlist of favorite homes and upcoming inspiration.</p>
+    </div>
+    <a href="/listings" class="btn btn-kove-outline btn-sm">Explore More Stays</a>
+  </div>
+
+  <% if (savedListings.length > 0) { %>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-4">
+      <% savedListings.forEach((listing) => { %>
+        <div class="col">
+          <%- include('../includes/listingCard', { listing }) %>
+        </div>
+      <% }) %>
+    </div>
+  <% } else { %>
+    <div class="kove-surface p-5 text-center">
+      <i class="bi bi-heart fs-1 text-kove-muted"></i>
+      <h2 class="h4 fw-bold mt-3 mb-2">Your wishlist is empty</h2>
+      <p class="text-kove-secondary mb-4">Tap the heart icon on any property to keep track of places you love.</p>
+      <a href="/listings" class="btn btn-kove">Browse Stays</a>
+    </div>
+  <% } %>
+</div>
+

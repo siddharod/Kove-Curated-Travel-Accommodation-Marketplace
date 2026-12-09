@@ -1,0 +1,146 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5" style="max-width: 860px;">
+  <div class="mb-4">
+    <a href="/listings/<%= listing._id %>" class="small text-kove-secondary"><i class="bi bi-arrow-left me-1"></i> Back to listing</a>
+    <h1 class="h2 fw-bold mt-2 mb-1">Edit Property</h1>
+    <p class="text-kove-secondary mb-0">Update details, manage gallery photos, or adjust pricing.</p>
+  </div>
+
+  <form
+    action="/listings/<%= listing._id %>?_method=PUT&_csrf=<%= csrfToken %>"
+    method="POST"
+    enctype="multipart/form-data"
+    class="kove-surface p-4 p-md-5 needs-validation"
+    novalidate
+  >
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+    <div class="row g-3">
+      <div class="col-12">
+        <label for="title" class="form-label">Property title</label>
+        <input id="title" name="title" type="text" class="form-control" required minlength="5" maxlength="120" value="<%= listing.title %>" />
+      </div>
+
+      <div class="col-md-6">
+        <label for="category" class="form-label">Category</label>
+        <select id="category" name="category" class="form-select" required>
+          <% CATEGORIES.forEach((c) => { %>
+            <option value="<%= c %>" <%= listing.category === c ? 'selected' : '' %>><%= c %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="col-md-6">
+        <label for="propertyType" class="form-label">Property type</label>
+        <select id="propertyType" name="propertyType" class="form-select" required>
+          <% PROPERTY_TYPES.forEach((pt) => { %>
+            <option value="<%= pt %>" <%= listing.propertyType === pt ? 'selected' : '' %>><%= pt %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="col-12">
+        <label for="description" class="form-label">Description</label>
+        <textarea id="description" name="description" rows="4" class="form-control" required minlength="20" maxlength="3000"><%= listing.description %></textarea>
+      </div>
+
+      <div class="col-md-4">
+        <label for="city" class="form-label">City</label>
+        <input id="city" name="city" type="text" class="form-control" required value="<%= listing.city %>" />
+      </div>
+      <div class="col-md-4">
+        <label for="country" class="form-label">Country</label>
+        <input id="country" name="country" type="text" class="form-control" required value="<%= listing.country %>" />
+      </div>
+      <div class="col-md-4">
+        <label for="pricePerNight" class="form-label">Price per night (USD)</label>
+        <input id="pricePerNight" name="pricePerNight" type="number" min="10" max="50000" class="form-control" required value="<%= listing.pricePerNight %>" />
+      </div>
+
+      <div class="col-md-6">
+        <label for="address" class="form-label">Public neighborhood / area</label>
+        <input id="address" name="address" type="text" class="form-control" required value="<%= listing.address %>" />
+      </div>
+      <div class="col-md-6">
+        <label for="exactAddress" class="form-label">Private exact address</label>
+        <input id="exactAddress" name="exactAddress" type="text" class="form-control" value="<%= listing.exactAddress || '' %>" />
+      </div>
+
+      <div class="col-4">
+        <label for="maxGuests" class="form-label">Max guests</label>
+        <input id="maxGuests" name="maxGuests" type="number" min="1" max="20" value="<%= listing.maxGuests %>" class="form-control" required />
+      </div>
+      <div class="col-4">
+        <label for="bedrooms" class="form-label">Bedrooms</label>
+        <input id="bedrooms" name="bedrooms" type="number" min="0" max="20" value="<%= listing.bedrooms %>" class="form-control" required />
+      </div>
+      <div class="col-4">
+        <label for="bathrooms" class="form-label">Bathrooms</label>
+        <input id="bathrooms" name="bathrooms" type="number" min="0.5" max="20" step="0.5" value="<%= listing.bathrooms %>" class="form-control" required />
+      </div>
+
+      <div class="col-12 mt-4">
+        <label class="form-label d-block">Amenities</label>
+        <div class="row row-cols-2 row-cols-sm-3 g-2">
+          <% AMENITIES.forEach((amenity, i) => { %>
+            <div class="col">
+              <div class="form-check">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  name="amenities"
+                  value="<%= amenity %>"
+                  id="editAm<%= i %>"
+                  <%= listing.amenities.includes(amenity) ? 'checked' : '' %>
+                />
+                <label class="form-check-label small" for="editAm<%= i %>"><%= amenity %></label>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+
+      <div class="col-12 mt-4">
+        <label class="form-label">Map Coordinates</label>
+        <div id="listingPickerMap" class="kove-map-detail mb-2" style="height: 260px;"></div>
+        <div class="row g-2">
+          <div class="col-6">
+            <input id="listingLat" name="lat" type="number" step="any" value="<%= listing.geometry.coordinates[1] %>" class="form-control form-control-sm" required />
+          </div>
+          <div class="col-6">
+            <input id="listingLng" name="lng" type="number" step="any" value="<%= listing.geometry.coordinates[0] %>" class="form-control form-control-sm" required />
+          </div>
+        </div>
+      </div>
+
+      <!-- Existing Images with Individual Remove Option -->
+      <div class="col-12 mt-4">
+        <label class="form-label d-block">Current Gallery (select any to remove)</label>
+        <div class="row row-cols-2 row-cols-sm-4 g-3">
+          <% listing.images.forEach((img, idx) => { %>
+            <div class="col">
+              <div class="border rounded-3 p-2 bg-kove-subtle">
+                <img src="<%= img.url %>" alt="Listing photo <%= idx + 1 %>" class="w-100 rounded-2 mb-2" style="height: 100px; object-fit: cover;" />
+                <div class="form-check small">
+                  <input class="form-check-input" type="checkbox" name="removeImages" value="<%= img._id %>" id="rmImg<%= idx %>" />
+                  <label class="form-check-label text-danger" for="rmImg<%= idx %>">Remove</label>
+                </div>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+
+      <div class="col-12 mt-3">
+        <label for="images" class="form-label">Add New Photographs (optional)</label>
+        <input id="images" name="images" type="file" class="form-control" multiple accept="image/jpeg,image/png,image/webp,image/avif" />
+      </div>
+    </div>
+
+    <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+      <a href="/listings/<%= listing._id %>" class="btn btn-kove-outline">Cancel</a>
+      <button type="submit" class="btn btn-kove px-4" data-loading-text="Saving changes...">Save Changes</button>
+    </div>
+  </form>
+</div>
+

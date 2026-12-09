@@ -1,0 +1,62 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5" style="max-width: 520px;">
+  <div class="kove-surface p-4 p-md-5">
+    <h1 class="h3 fw-bold mb-1">Create your account</h1>
+    <p class="text-kove-secondary small mb-4">Join Kove to book curated stays or host your own property.</p>
+
+    <form action="/register" method="POST" class="needs-validation" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+      <div class="mb-3">
+        <label for="regName" class="form-label">Full name</label>
+        <input id="regName" name="fullName" type="text" class="form-control" required minlength="2" maxlength="80" placeholder="Elena Vance" />
+        <div class="invalid-feedback">Please enter your full name (at least 2 characters).</div>
+      </div>
+
+      <div class="mb-3">
+        <label for="regEmail" class="form-label">Email address</label>
+        <input id="regEmail" name="email" type="email" class="form-control" required placeholder="elena@example.com" />
+        <div class="invalid-feedback">Please provide a valid email address.</div>
+      </div>
+
+      <div class="mb-3">
+        <label for="regPassword" class="form-label">Password</label>
+        <input id="regPassword" name="password" type="password" class="form-control" required minlength="8" placeholder="At least 8 characters" />
+        <div class="invalid-feedback">Password must be at least 8 characters.</div>
+      </div>
+
+      <div class="mb-3">
+        <label for="regConfirm" class="form-label">Confirm password</label>
+        <input id="regConfirm" name="confirmPassword" type="password" class="form-control" required minlength="8" />
+        <div class="invalid-feedback">Please confirm your password.</div>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label d-block">How do you plan to use Kove?</label>
+        <div class="row g-2">
+          <div class="col-6">
+            <input type="radio" class="btn-check" name="accountType" id="roleGuest" value="guest" <%= defaultAccountType !== 'host' ? 'checked' : '' %> />
+            <label class="btn btn-kove-outline w-100 py-2 small" for="roleGuest">
+              <i class="bi bi-suitcase-lg me-1"></i> Traveler
+            </label>
+          </div>
+          <div class="col-6">
+            <input type="radio" class="btn-check" name="accountType" id="roleHost" value="host" <%= defaultAccountType === 'host' ? 'checked' : '' %> />
+            <label class="btn btn-kove-outline w-100 py-2 small" for="roleHost">
+              <i class="bi bi-key me-1"></i> Host &amp; Traveler
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-kove w-100 py-2" data-loading-text="Creating account...">
+        Create Account
+      </button>
+    </form>
+
+    <p class="text-center small text-kove-secondary mt-4 mb-0">
+      Already have an account? <a href="/login" class="fw-semibold text-kove-accent">Sign in</a>
+    </p>
+  </div>
+</div>
+

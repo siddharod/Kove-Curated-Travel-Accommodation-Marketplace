@@ -1,0 +1,192 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="badge rounded-pill text-bg-dark mb-2">Host Studio</span>
+      <h1 class="h2 fw-bold mb-1">Host Dashboard</h1>
+      <p class="text-kove-secondary mb-0">Monitor property performance, manage reservations, and update listings.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/dashboard/guest" class="btn btn-kove-outline btn-sm">Guest View</a>
+      <a href="/listings/new" class="btn btn-kove btn-sm"><i class="bi bi-plus-lg me-1"></i> Add New Property</a>
+    </div>
+  </div>
+
+  <!-- Host KPI Cards -->
+  <div class="row row-cols-2 row-cols-lg-5 g-3 mb-5">
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">Properties</div>
+        <div class="kove-stat-value"><%= stats.totalProperties %></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">Total Bookings</div>
+        <div class="kove-stat-value"><%= stats.totalBookings %></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">Upcoming</div>
+        <div class="kove-stat-value"><%= stats.upcomingCount %></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">Gross Revenue</div>
+        <div class="kove-stat-value">$<%= stats.totalRevenue.toLocaleString() %></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">Avg Rating</div>
+        <div class="kove-stat-value"><%= stats.avgHostRating %></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reservations Table -->
+  <section class="mb-5">
+    <h2 class="h4 fw-bold mb-3">Reservations &amp; Activity</h2>
+    <div class="kove-surface overflow-hidden">
+      <% if (reservations.length > 0) { %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="bg-kove-subtle small text-uppercase text-kove-muted">
+              <tr>
+                <th class="ps-4 py-3">Code</th>
+                <th>Property</th>
+                <th>Guest</th>
+                <th>Dates</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th class="pe-4 text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="small">
+              <% reservations.forEach((r) => { %>
+                <tr>
+                  <td class="ps-4 fw-semibold"><%= r.confirmationCode %></td>
+                  <td>
+                    <% if (r.listing) { %>
+                      <a href="/listings/<%= r.listing._id %>" class="fw-semibold"><%= r.listing.title %></a>
+                    <% } else { %>
+                      <span class="text-kove-muted">Removed listing</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <div><%= r.guest.fullName %></div>
+                    <div class="text-kove-muted" style="font-size: 0.76rem;"><%= r.guest.email %></div>
+                  </td>
+                  <td><%= formatDateDisplay(r.checkIn) %> – <%= formatDateDisplay(r.checkOut) %></td>
+                  <td class="fw-semibold">$<%= r.totalAmount.toLocaleString() %></td>
+                  <td>
+                    <span class="kove-status-badge kove-status-<%= r.status %> text-capitalize"><%= r.status %></span>
+                  </td>
+                  <td class="pe-4 text-end">
+                    <div class="d-inline-flex gap-1">
+                      <a href="/bookings/<%= r._id %>" class="btn btn-sm btn-kove-outline">View</a>
+                      <% if (r.status === 'confirmed' && new Date(r.checkOut) > new Date()) { %>
+                        <form action="/bookings/<%= r._id %>/cancel" method="POST">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                          <button
+                            type="submit"
+                            class="btn btn-sm btn-outline-danger"
+                            data-confirm-title="Cancel Guest Reservation"
+                            data-confirm-message="Cancel reservation <%= r.confirmationCode %> for <%= r.guest.fullName %>?"
+                            data-confirm-action="Cancel Booking"
+                          >
+                            Cancel
+                          </button>
+                        </form>
+                      <% } %>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <div class="p-4 text-center text-kove-muted small">No guest reservations yet.</div>
+      <% } %>
+    </div>
+  </section>
+
+  <!-- Manage Properties -->
+  <section class="mb-5">
+    <h2 class="h4 fw-bold mb-3">Your Properties</h2>
+    <% if (hostListings.length > 0) { %>
+      <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+        <% hostListings.forEach((l) => { %>
+          <div class="col">
+            <div class="kove-listing-card">
+              <div class="kove-card-media">
+                <img src="<%= l.images[0] ? l.images[0].url : '' %>" alt="<%= l.title %>" />
+                <span class="kove-card-badge"><%= l.category %></span>
+              </div>
+              <div class="kove-card-body">
+                <div class="kove-card-location"><%= l.city %>, <%= l.country %></div>
+                <h3 class="kove-card-title"><%= l.title %></h3>
+                <div class="small text-kove-secondary mb-3">
+                  $<%= l.pricePerNight.toLocaleString() %>/night · ★ <%= l.reviewCount > 0 ? l.averageRating.toFixed(1) : 'New' %> (<%= l.reviewCount %>)
+                </div>
+                <div class="mt-auto d-flex gap-2">
+                  <a href="/listings/<%= l._id %>" class="btn btn-sm btn-kove-outline flex-grow-1">View</a>
+                  <a href="/listings/<%= l._id %>/edit" class="btn btn-sm btn-kove-outline flex-grow-1">Edit</a>
+                  <form action="/listings/<%= l._id %>?_method=DELETE" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <button
+                      type="submit"
+                      class="btn btn-sm btn-outline-danger"
+                      aria-label="Delete <%= l.title %>"
+                      data-confirm-title="Delete Property"
+                      data-confirm-message="Delete '<%= l.title %>' permanently? Listings with upcoming bookings cannot be deleted."
+                      data-confirm-action="Delete"
+                    >
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <div class="kove-surface p-5 text-center">
+        <p class="text-kove-secondary mb-3">You haven't published any listings yet.</p>
+        <a href="/listings/new" class="btn btn-kove">Publish Your First Stay</a>
+      </div>
+    <% } %>
+  </section>
+
+  <!-- Guest Reviews -->
+  <section>
+    <h2 class="h4 fw-bold mb-3">Recent Guest Reviews</h2>
+    <div class="kove-surface p-4">
+      <% if (guestReviews.length > 0) { %>
+        <div class="row g-3">
+          <% guestReviews.forEach((rev) => { %>
+            <div class="col-md-6">
+              <div class="border rounded-3 p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="fw-semibold small"><%= rev.author.fullName %></span>
+                  <span class="small fw-bold"><i class="bi bi-star-fill text-warning me-1"></i><%= rev.rating %>.0</span>
+                </div>
+                <div class="text-kove-muted mb-2" style="font-size: 0.76rem;">
+                  On <a href="/listings/<%= rev.listing._id %>#reviews" class="text-decoration-underline"><%= rev.listing.title %></a>
+                </div>
+                <p class="small text-kove-secondary mb-0"><%= rev.comment %></p>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <p class="text-kove-muted small mb-0">No guest reviews received yet.</p>
+      <% } %>
+    </div>
+  </section>
+</div>
+

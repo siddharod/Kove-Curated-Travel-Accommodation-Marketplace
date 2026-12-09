@@ -1,0 +1,124 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5" style="max-width: 860px;">
+  <div class="mb-4">
+    <a href="/dashboard/host" class="small text-kove-secondary"><i class="bi bi-arrow-left me-1"></i> Back to Host Dashboard</a>
+    <h1 class="h2 fw-bold mt-2 mb-1">List a New Property</h1>
+    <p class="text-kove-secondary mb-0">Provide accurate details, high-resolution images, and an approximate map pin.</p>
+  </div>
+
+  <form
+    action="/listings?_csrf=<%= csrfToken %>"
+    method="POST"
+    enctype="multipart/form-data"
+    class="kove-surface p-4 p-md-5 needs-validation"
+    novalidate
+  >
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+    <div class="row g-3">
+      <div class="col-12">
+        <label for="title" class="form-label">Property title</label>
+        <input id="title" name="title" type="text" class="form-control" required minlength="5" maxlength="120" placeholder="Cliffside Limestone Villa with Private Infinity Pool" />
+      </div>
+
+      <div class="col-md-6">
+        <label for="category" class="form-label">Category</label>
+        <select id="category" name="category" class="form-select" required>
+          <% CATEGORIES.forEach((c) => { %>
+            <option value="<%= c %>"><%= c %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="col-md-6">
+        <label for="propertyType" class="form-label">Property type</label>
+        <select id="propertyType" name="propertyType" class="form-select" required>
+          <% PROPERTY_TYPES.forEach((pt) => { %>
+            <option value="<%= pt %>"><%= pt %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="col-12">
+        <label for="description" class="form-label">Description</label>
+        <textarea id="description" name="description" rows="4" class="form-control" required minlength="20" maxlength="3000" placeholder="Describe the architectural highlights, surroundings, and guest experience..."></textarea>
+      </div>
+
+      <div class="col-md-4">
+        <label for="city" class="form-label">City</label>
+        <input id="city" name="city" type="text" class="form-control" required placeholder="Positano" />
+      </div>
+      <div class="col-md-4">
+        <label for="country" class="form-label">Country</label>
+        <input id="country" name="country" type="text" class="form-control" required placeholder="Italy" />
+      </div>
+      <div class="col-md-4">
+        <label for="pricePerNight" class="form-label">Price per night (USD)</label>
+        <input id="pricePerNight" name="pricePerNight" type="number" min="10" max="50000" class="form-control" required placeholder="320" />
+      </div>
+
+      <div class="col-md-6">
+        <label for="address" class="form-label">Public neighborhood / area</label>
+        <input id="address" name="address" type="text" class="form-control" required placeholder="Fornillo Hillside, Amalfi Coast" />
+      </div>
+      <div class="col-md-6">
+        <label for="exactAddress" class="form-label">Private exact address <span class="text-kove-muted fw-normal">(shared only after booking)</span></label>
+        <input id="exactAddress" name="exactAddress" type="text" class="form-control" placeholder="Via Pasitea 142, Positano SA" />
+      </div>
+
+      <div class="col-4">
+        <label for="maxGuests" class="form-label">Max guests</label>
+        <input id="maxGuests" name="maxGuests" type="number" min="1" max="20" value="4" class="form-control" required />
+      </div>
+      <div class="col-4">
+        <label for="bedrooms" class="form-label">Bedrooms</label>
+        <input id="bedrooms" name="bedrooms" type="number" min="0" max="20" value="2" class="form-control" required />
+      </div>
+      <div class="col-4">
+        <label for="bathrooms" class="form-label">Bathrooms</label>
+        <input id="bathrooms" name="bathrooms" type="number" min="0.5" max="20" step="0.5" value="2" class="form-control" required />
+      </div>
+
+      <div class="col-12 mt-4">
+        <label class="form-label d-block">Amenities</label>
+        <div class="row row-cols-2 row-cols-sm-3 g-2">
+          <% AMENITIES.forEach((amenity, i) => { %>
+            <div class="col">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="amenities" value="<%= amenity %>" id="newAm<%= i %>" />
+                <label class="form-check-label small" for="newAm<%= i %>"><%= amenity %></label>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+
+      <div class="col-12 mt-4">
+        <label class="form-label">Approximate Map Pin (click or drag marker)</label>
+        <div id="listingPickerMap" class="kove-map-detail mb-2" style="height: 280px;"></div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label for="listingLat" class="form-label small">Latitude</label>
+            <input id="listingLat" name="lat" type="number" step="any" value="40.6281" class="form-control form-control-sm" required />
+          </div>
+          <div class="col-6">
+            <label for="listingLng" class="form-label small">Longitude</label>
+            <input id="listingLng" name="lng" type="number" step="any" value="14.4850" class="form-control form-control-sm" required />
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 mt-4">
+        <label for="images" class="form-label">Property Photographs (1–8 images, max 5MB each)</label>
+        <input id="images" name="images" type="file" class="form-control" multiple required accept="image/jpeg,image/png,image/webp,image/avif" />
+        <div class="form-text">Images are securely uploaded and optimized via Cloudinary.</div>
+      </div>
+    </div>
+
+    <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+      <a href="/dashboard/host" class="btn btn-kove-outline">Cancel</a>
+      <button type="submit" class="btn btn-kove px-4" data-loading-text="Publishing property...">Publish Listing</button>
+    </div>
+  </form>
+</div>
+

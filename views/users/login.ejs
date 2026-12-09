@@ -1,0 +1,56 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5" style="max-width: 480px;">
+  <div class="kove-surface p-4 p-md-5">
+    <h1 class="h3 fw-bold mb-1">Welcome back</h1>
+    <p class="text-kove-secondary small mb-4">Sign in to manage trips, wishlists, and hosted properties.</p>
+
+    <form action="/login" method="POST" class="needs-validation" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+      <div class="mb-3">
+        <label for="loginEmail" class="form-label">Email address</label>
+        <input id="loginEmail" name="email" type="email" class="form-control" required placeholder="you@example.com" />
+        <div class="invalid-feedback">Please enter your email address.</div>
+      </div>
+
+      <div class="mb-4">
+        <label for="loginPassword" class="form-label">Password</label>
+        <input id="loginPassword" name="password" type="password" class="form-control" required placeholder="Enter your password" />
+        <div class="invalid-feedback">Please enter your password.</div>
+      </div>
+
+      <button type="submit" class="btn btn-kove w-100 py-2" data-loading-text="Signing in...">
+        Sign In
+      </button>
+    </form>
+
+    <% if (!isProduction) { %>
+      <div class="mt-4 p-3 rounded-3 bg-kove-subtle border">
+        <div class="small fw-bold mb-2"><i class="bi bi-wrench-adjustable me-1"></i> Development Demo Accounts</div>
+        <div class="d-flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="btn btn-sm btn-kove-outline"
+            data-demo-email="guest@kove.dev"
+            data-demo-password="GuestDemo!2026"
+          >
+            Fill Demo Guest
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-kove-outline"
+            data-demo-email="host@kove.dev"
+            data-demo-password="HostDemo!2026"
+          >
+            Fill Demo Host
+          </button>
+        </div>
+      </div>
+    <% } %>
+
+    <p class="text-center small text-kove-secondary mt-4 mb-0">
+      New to Kove? <a href="/register" class="fw-semibold text-kove-accent">Create an account</a>
+    </p>
+  </div>
+</div>
+

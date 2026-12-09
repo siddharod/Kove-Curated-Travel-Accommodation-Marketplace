@@ -1,0 +1,179 @@
+<% layout('layouts/boilerplate') %>
+
+<section class="container py-4">
+  <div class="mb-4">
+    <%- include('../includes/searchBar', { searchParams }) %>
+  </div>
+
+  <div class="mb-4">
+    <%- include('../includes/categoryBar', { activeCategory: searchParams.category || '' }) %>
+  </div>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">
+        <%= searchParams.destination ? `Stays in ${searchParams.destination}` : (searchParams.category || 'Explore curated stays') %>
+      </h1>
+      <p class="text-kove-secondary small mb-0">
+        Showing <strong><%= listings.length %></strong> of <strong><%= totalCount %></strong> verified properties
+      </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+      <button
+        class="btn btn-kove-outline btn-sm"
+        type="button"
+        data-bs-toggle="collapse"
+        data-bs-target="#advancedFiltersPanel"
+        aria-expanded="false"
+        aria-controls="advancedFiltersPanel"
+      >
+        <i class="bi bi-sliders me-1"></i> Filters
+        <% if (activeFilters.length > 0) { %>
+          <span class="badge rounded-pill text-bg-dark ms-1"><%= activeFilters.length %></span>
+        <% } %>
+      </button>
+
+      <% if (activeFilters.length > 0) { %>
+        <a href="/listings" class="btn btn-sm btn-link text-kove-accent fw-semibold text-decoration-none">
+          Clear all
+        </a>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Collapsible Advanced Filters -->
+  <div class="collapse <%= (searchParams.minPrice || searchParams.maxPrice || searchParams.propertyType || searchParams.minRating || (searchParams.amenities && searchParams.amenities.length)) ? 'show' : '' %> mb-4" id="advancedFiltersPanel">
+    <form action="/listings" method="GET" class="kove-surface p-4" data-date-range-form>
+      <input type="hidden" name="destination" value="<%= searchParams.destination || '' %>" />
+      <input type="hidden" name="checkIn" value="<%= searchParams.checkIn || '' %>" />
+      <input type="hidden" name="checkOut" value="<%= searchParams.checkOut || '' %>" />
+      <input type="hidden" name="guests" value="<%= searchParams.guests || '' %>" />
+
+      <div class="row g-3">
+        <div class="col-6 col-md-3">
+          <label for="filterMinPrice" class="form-label">Min price ($/night)</label>
+          <input id="filterMinPrice" type="number" name="minPrice" min="0" class="form-control" value="<%= searchParams.minPrice || '' %>" placeholder="50" />
+        </div>
+        <div class="col-6 col-md-3">
+          <label for="filterMaxPrice" class="form-label">Max price ($/night)</label>
+          <input id="filterMaxPrice" type="number" name="maxPrice" min="10" class="form-control" value="<%= searchParams.maxPrice || '' %>" placeholder="800" />
+        </div>
+        <div class="col-md-3">
+          <label for="filterCategory" class="form-label">Category</label>
+          <select id="filterCategory" name="category" class="form-select">
+            <option value="">All categories</option>
+            <% CATEGORIES.forEach((cat) => { %>
+              <option value="<%= cat %>" <%= searchParams.category === cat ? 'selected' : '' %>><%= cat %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="filterPropertyType" class="form-label">Property type</label>
+          <select id="filterPropertyType" name="propertyType" class="form-select">
+            <option value="">Any type</option>
+            <% PROPERTY_TYPES.forEach((pt) => { %>
+              <option value="<%= pt %>" <%= searchParams.propertyType === pt ? 'selected' : '' %>><%= pt %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="filterMinRating" class="form-label">Minimum rating</label>
+          <select id="filterMinRating" name="minRating" class="form-select">
+            <option value="">Any rating</option>
+            <option value="4.5" <%= String(searchParams.minRating || '') === '4.5' ? 'selected' : '' %>>4.5+ stars</option>
+            <option value="4" <%= String(searchParams.minRating || '') === '4' ? 'selected' : '' %>>4.0+ stars</option>
+            <option value="3" <%= String(searchParams.minRating || '') === '3' ? 'selected' : '' %>>3.0+ stars</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="filterSort" class="form-label">Sort by</label>
+          <select id="filterSort" name="sort" class="form-select">
+            <option value="">Featured</option>
+            <option value="price_asc" <%= searchParams.sort === 'price_asc' ? 'selected' : '' %>>Lowest price</option>
+            <option value="price_desc" <%= searchParams.sort === 'price_desc' ? 'selected' : '' %>>Highest price</option>
+            <option value="rating_desc" <%= searchParams.sort === 'rating_desc' ? 'selected' : '' %>>Highest rated</option>
+            <option value="newest" <%= searchParams.sort === 'newest' ? 'selected' : '' %>>Recently added</option>
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label d-block mb-2">Amenities</label>
+          <div class="row row-cols-2 row-cols-sm-3 row-cols-md-5 g-2">
+            <% AMENITIES.forEach((amenity, idx) => { const checked = Array.isArray(searchParams.amenities) && searchParams.amenities.includes(amenity); %>
+              <div class="col">
+                <div class="form-check small">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    name="amenities"
+                    value="<%= amenity %>"
+                    id="filterAmenity<%= idx %>"
+                    <%= checked ? 'checked' : '' %>
+                  />
+                  <label class="form-check-label" for="filterAmenity<%= idx %>"><%= amenity %></label>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+        <a href="/listings" class="btn btn-kove-outline btn-sm">Reset Filters</a>
+        <button type="submit" class="btn btn-kove btn-sm px-4">Apply Filters</button>
+      </div>
+    </form>
+  </div>
+
+  <% if (activeFilters.length > 0) { %>
+    <div class="d-flex flex-wrap gap-2 mb-4">
+      <% activeFilters.forEach((chip) => { %>
+        <span class="badge rounded-pill bg-kove-subtle text-kove-ink border px-3 py-2 fw-medium"><%= chip %></span>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <% if (listings.length > 0) { %>
+    <!-- Interactive Exploration Map -->
+    <div class="mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="small fw-semibold text-kove-secondary">
+          <i class="bi bi-map me-1"></i> Interactive destination map (OpenStreetMap)
+        </span>
+        <button
+          class="btn btn-sm btn-kove-outline"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#exploreMapWrap"
+          aria-expanded="true"
+        >
+          Toggle Map
+        </button>
+      </div>
+      <div class="collapse show" id="exploreMapWrap">
+        <div id="exploreListingsMap" class="kove-map-explore"></div>
+        <script type="application/json" id="exploreMarkersData"><%- JSON.stringify(mapMarkers) %></script>
+      </div>
+    </div>
+
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-4">
+      <% listings.forEach((listing) => { %>
+        <div class="col">
+          <%- include('../includes/listingCard', { listing }) %>
+        </div>
+      <% }) %>
+    </div>
+
+    <%- include('../includes/pagination') %>
+  <% } else { %>
+    <div class="kove-surface p-5 text-center my-4">
+      <i class="bi bi-compass fs-1 text-kove-muted"></i>
+      <h2 class="h4 fw-bold mt-3 mb-2">No stays match your current filters</h2>
+      <p class="text-kove-secondary mb-4" style="max-width: 46ch; margin: 0 auto;">
+        Try adjusting your price range, removing a few amenity filters, or searching a broader destination.
+      </p>
+      <a href="/listings" class="btn btn-kove">Clear All Filters</a>
+    </div>
+  <% } %>
+</section>
+

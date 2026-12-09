@@ -1,0 +1,16 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5" style="max-width: 680px;">
+  <div class="kove-surface p-4 p-md-5 text-center">
+    <span class="badge rounded-pill text-bg-danger mb-3">Error <%= typeof statusCode !== 'undefined' ? statusCode : 500 %></span>
+    <h1 class="h3 fw-bold mb-2">Something interrupted your request</h1>
+    <p class="text-kove-secondary mb-4"><%= errorMessage %></p>
+    <div class="d-flex justify-content-center gap-2 mb-3">
+      <a href="/" class="btn btn-kove">Go Home</a>
+      <a href="/listings" class="btn btn-kove-outline">Browse Stays</a>
+    </div>
+    <% if (typeof stackTrace !== 'undefined' && stackTrace) { %>
+      <pre class="text-start bg-kove-subtle p-3 rounded-3 small overflow-auto mt-4 mb-0" style="max-height: 240px;"><%= stackTrace %></pre>
+    <% } %>
+  </div>
+</div>
+

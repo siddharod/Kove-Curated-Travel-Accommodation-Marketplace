@@ -1,0 +1,150 @@
+<% layout('layouts/boilerplate') %>
+
+<section class="container mt-3 mb-5">
+  <div class="kove-hero">
+    <img
+      src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1800&q=85"
+      alt="Architectural sunlit coastal retreat"
+      class="kove-hero-bg"
+    />
+    <div class="kove-hero-scrim"></div>
+    <div class="kove-hero-content">
+      <div class="mb-4">
+        <span class="badge rounded-pill text-bg-light px-3 py-2 fw-semibold mb-3">
+          <i class="bi bi-compass text-kove-accent me-1"></i> Curated Global Stays
+        </span>
+        <h1 class="kove-hero-title mb-3">Places with soul, booked with certainty.</h1>
+        <p class="kove-hero-subtitle mb-0">
+          Discover architect-designed villas, mountain cabins, and sunlit city lofts — verified hosts, transparent pricing, and instant availability.
+        </p>
+      </div>
+
+      <div class="mt-4">
+        <%- include('../includes/searchBar', { searchParams: {} }) %>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="container mb-5">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 fw-bold mb-0">Browse by atmosphere</h2>
+    <a href="/listings" class="small fw-semibold text-kove-accent">Explore all stays <i class="bi bi-arrow-right"></i></a>
+  </div>
+  <%- include('../includes/categoryBar', { activeCategory: '' }) %>
+</section>
+
+<!-- Featured Stays -->
+<section class="container mb-5">
+  <div class="d-flex justify-content-between align-items-end mb-4">
+    <div>
+      <h2 class="kove-section-title">Featured Residences</h2>
+      <p class="kove-section-subtitle mb-0">Hand-picked properties celebrated for design, hospitality, and location.</p>
+    </div>
+    <a href="/listings?sort=rating_desc" class="btn btn-sm btn-kove-outline d-none d-sm-inline-flex">View top rated</a>
+  </div>
+  <% if (featuredListings && featuredListings.length > 0) { %>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+      <% featuredListings.forEach((listing) => { %>
+        <div class="col">
+          <%- include('../includes/listingCard', { listing }) %>
+        </div>
+      <% }) %>
+    </div>
+  <% } else { %>
+    <div class="kove-surface p-5 text-center">
+      <p class="text-kove-secondary mb-3">No featured properties yet. Seed sample stays or create your first listing.</p>
+      <a href="/listings" class="btn btn-kove">Browse Stays</a>
+    </div>
+  <% } %>
+</section>
+
+<!-- Popular Destinations -->
+<% if (popularDestinations && popularDestinations.length > 0) { %>
+  <section class="container mb-5">
+    <div class="mb-4">
+      <h2 class="kove-section-title">Popular Destinations</h2>
+      <p class="kove-section-subtitle mb-0">Traveler-favorite cities and regions with verified local hosts.</p>
+    </div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4">
+      <% popularDestinations.forEach((dest) => { %>
+        <div class="col">
+          <a href="/listings?destination=<%= encodeURIComponent(dest._id.city) %>" class="kove-destination-card">
+            <img
+              src="<%= dest.coverImage || 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=900&q=80' %>"
+              alt="<%= dest._id.city %>, <%= dest._id.country %>"
+              loading="lazy"
+            />
+            <div class="kove-destination-overlay">
+              <h3 class="h5 fw-bold text-white mb-0"><%= dest._id.city %></h3>
+              <div class="small text-white-50">
+                <%= dest._id.country %> · <%= dest.count %> stay<%= dest.count > 1 ? 's' : '' %> from $<%= dest.minPrice %>/night
+              </div>
+            </div>
+          </a>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+<% } %>
+
+<!-- Trending Stays -->
+<% if (trendingListings && trendingListings.length > 0) { %>
+  <section class="container mb-5">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <h2 class="kove-section-title">Trending Stays</h2>
+        <p class="kove-section-subtitle mb-0">Most reviewed and bookmarked properties this season.</p>
+      </div>
+      <a href="/listings?sort=rating_desc" class="small fw-semibold text-kove-accent">See more <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+      <% trendingListings.forEach((listing) => { %>
+        <div class="col">
+          <%- include('../includes/listingCard', { listing }) %>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+<% } %>
+
+<!-- Recently Added -->
+<% if (recentListings && recentListings.length > 0) { %>
+  <section class="container mb-5">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <h2 class="kove-section-title">Recently Added</h2>
+        <p class="kove-section-subtitle mb-0">Freshly listed homes ready for your next itinerary.</p>
+      </div>
+      <a href="/listings?sort=newest" class="small fw-semibold text-kove-accent">Browse newest <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+      <% recentListings.forEach((listing) => { %>
+        <div class="col">
+          <%- include('../includes/listingCard', { listing }) %>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+<% } %>
+
+<!-- Recommended + Host CTA -->
+<section class="container mb-4">
+  <div class="kove-surface p-4 p-lg-5 bg-kove-subtle border-0">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-8">
+        <span class="badge rounded-pill text-bg-dark mb-2">Kove Host Studio</span>
+        <h2 class="kove-section-title">Share an extraordinary space with thoughtful travelers.</h2>
+        <p class="text-kove-secondary mb-0">
+          List your villa, cabin, or boutique apartment in minutes. Manage availability, guest reservations, and pricing from one dedicated host dashboard.
+        </p>
+      </div>
+      <div class="col-lg-4 text-lg-end">
+        <a href="<%= currentUser && currentUser.isHost() ? '/listings/new' : '/become-host' %>" class="btn btn-kove-pine px-4 py-2">
+          <i class="bi bi-key me-1"></i> Start Hosting
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+

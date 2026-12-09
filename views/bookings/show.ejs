@@ -1,0 +1,108 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5" style="max-width: 820px;">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <span class="kove-status-badge kove-status-<%= booking.status %> text-capitalize mb-2">
+        <i class="bi bi-circle-fill" style="font-size: 0.45rem;"></i> <%= booking.status %>
+      </span>
+      <h1 class="h2 fw-bold mb-0">Reservation <%= booking.confirmationCode %></h1>
+    </div>
+    <a href="<%= isHost ? '/dashboard/host' : '/dashboard/guest' %>" class="btn btn-kove-outline btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+    </a>
+  </div>
+
+  <div class="kove-surface overflow-hidden">
+    <div class="row g-0">
+      <div class="col-md-5 bg-kove-subtle">
+        <% const coverImg = booking.listing && booking.listing.images && booking.listing.images[0] ? booking.listing.images[0].url : ''; %>
+        <% if (coverImg) { %>
+          <img src="<%= coverImg %>" alt="<%= booking.listing.title %>" class="w-100 h-100" style="object-fit: cover; min-height: 240px;" />
+        <% } %>
+      </div>
+      <div class="col-md-7 p-4">
+        <div class="small text-kove-muted fw-semibold mb-1">
+          <%= booking.listing.city %>, <%= booking.listing.country %>
+        </div>
+        <h2 class="h4 fw-bold mb-3">
+          <a href="/listings/<%= booking.listing._id %>" class="text-decoration-underline-hover">
+            <%= booking.listing.title %>
+          </a>
+        </h2>
+
+        <div class="row g-3 mb-3">
+          <div class="col-6">
+            <div class="small text-kove-muted">Check-in</div>
+            <div class="fw-semibold"><%= formatDateDisplay(booking.checkIn) %></div>
+          </div>
+          <div class="col-6">
+            <div class="small text-kove-muted">Check-out</div>
+            <div class="fw-semibold"><%= formatDateDisplay(booking.checkOut) %></div>
+          </div>
+          <div class="col-6">
+            <div class="small text-kove-muted">Guests</div>
+            <div class="fw-semibold"><%= booking.guestsCount %> guest(s)</div>
+          </div>
+          <div class="col-6">
+            <div class="small text-kove-muted">Duration</div>
+            <div class="fw-semibold"><%= booking.nights %> night(s)</div>
+          </div>
+        </div>
+
+        <% if (booking.status !== 'cancelled' && booking.listing.exactAddress) { %>
+          <div class="p-3 rounded-3 bg-kove-subtle mb-3 small">
+            <div class="fw-bold text-kove-ink mb-1"><i class="bi bi-geo-alt-fill text-kove-accent me-1"></i> Check-in Address</div>
+            <div><%= booking.listing.exactAddress %></div>
+          </div>
+        <% } else { %>
+          <div class="p-3 rounded-3 bg-kove-subtle mb-3 small">
+            <div class="fw-bold mb-1">Neighborhood</div>
+            <div><%= booking.listing.address %>, <%= booking.listing.city %></div>
+          </div>
+        <% } %>
+
+        <div class="border-top pt-3 small">
+          <div class="d-flex justify-content-between mb-1">
+            <span>$<%= booking.pricePerNight.toLocaleString() %> × <%= booking.nights %> nights</span>
+            <span>$<%= (booking.pricePerNight * booking.nights).toLocaleString() %></span>
+          </div>
+          <div class="d-flex justify-content-between mb-2">
+            <span>Kove service fee</span>
+            <span>$<%= booking.serviceFee.toLocaleString() %></span>
+          </div>
+          <div class="d-flex justify-content-between fw-bold fs-6 border-top pt-2">
+            <span>Total</span>
+            <span>$<%= booking.totalAmount.toLocaleString() %></span>
+          </div>
+        </div>
+
+        <div class="border-top mt-3 pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div class="small text-kove-secondary">
+            <% if (isHost) { %>
+              Guest: <strong><%= booking.guest.fullName %></strong> (<%= booking.guest.email %>)
+            <% } else { %>
+              Hosted by <strong><%= booking.host.fullName %></strong>
+            <% } %>
+          </div>
+
+          <% if (booking.status === 'confirmed' && new Date(booking.checkOut) > new Date()) { %>
+            <form action="/bookings/<%= booking._id %>/cancel" method="POST">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+              <button
+                type="submit"
+                class="btn btn-sm btn-outline-danger"
+                data-confirm-title="Cancel Reservation"
+                data-confirm-message="Are you sure you want to cancel reservation <%= booking.confirmationCode %>? These dates will be released immediately."
+                data-confirm-action="Cancel Reservation"
+                data-confirm-btn-class="btn-danger"
+              >
+                Cancel Reservation
+              </button>
+            </form>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+

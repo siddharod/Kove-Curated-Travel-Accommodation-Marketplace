@@ -1,0 +1,118 @@
+<nav class="navbar navbar-expand-lg kove-navbar sticky-top" aria-label="Main navigation">
+  <div class="container">
+    <a class="kove-brand" href="/" aria-label="Kove Home">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="#18181B" />
+        <path d="M8.5 22V14.5C8.5 10.3579 11.8579 7 16 7C20.1421 7 23.5 10.3579 23.5 14.5V22" stroke="#FAFAF8" stroke-width="2.4" stroke-linecap="round" />
+        <circle cx="16" cy="17.5" r="3" fill="#D94E34" />
+      </svg>
+      <span>kove</span>
+    </a>
+
+    <button
+      class="navbar-toggler border-0"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#koveNavbar"
+      aria-controls="koveNavbar"
+      aria-expanded="false"
+      aria-label="Toggle navigation"
+    >
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="koveNavbar">
+      <ul class="navbar-nav me-auto ms-lg-4 gap-1 my-2 my-lg-0">
+        <li class="nav-item">
+          <a class="kove-nav-link <%= currentPath === '/listings' ? 'active' : '' %>" href="/listings">
+            Explore
+          </a>
+        </li>
+        <li class="nav-item">
+          <% if (currentUser && currentUser.isHost()) { %>
+            <a class="kove-nav-link <%= currentPath.startsWith('/dashboard/host') ? 'active' : '' %>" href="/dashboard/host">
+              Host Studio
+            </a>
+          <% } else { %>
+            <a class="kove-nav-link <%= currentPath === '/become-host' ? 'active' : '' %>" href="/become-host">
+              Become a Host
+            </a>
+          <% } %>
+        </li>
+        <li class="nav-item">
+          <a class="kove-nav-link <%= currentPath === '/help' ? 'active' : '' %>" href="/help">
+            Help
+          </a>
+        </li>
+      </ul>
+
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <% if (currentUser) { %>
+          <a
+            href="/wishlist"
+            class="kove-nav-link d-inline-flex align-items-center gap-1 <%= currentPath === '/wishlist' ? 'active' : '' %>"
+            aria-label="Saved stays wishlist"
+          >
+            <i class="bi bi-heart text-kove-accent"></i>
+            <span>Wishlist</span>
+            <% if (wishlistIds && wishlistIds.size > 0) { %>
+              <span class="badge rounded-pill text-bg-dark"><%= wishlistIds.size %></span>
+            <% } %>
+          </a>
+
+          <% if (currentUser.isHost()) { %>
+            <a href="/listings/new" class="btn btn-sm btn-kove-outline d-none d-md-inline-flex align-items-center gap-1">
+              <i class="bi bi-plus-lg"></i> List property
+            </a>
+          <% } %>
+
+          <div class="dropdown">
+            <button
+              class="kove-avatar-chip dropdown-toggle border"
+              type="button"
+              data-bs-toggle="dropdown"
+              aria-expanded="false"
+            >
+              <span class="kove-avatar-circle">
+                <% if (currentUser.avatar && currentUser.avatar.url) { %>
+                  <img src="<%= currentUser.avatar.url %>" alt="<%= currentUser.fullName %>" />
+                <% } else { %>
+                  <%= currentUser.fullName.charAt(0).toUpperCase() %>
+                <% } %>
+              </span>
+              <span class="d-none d-sm-inline"><%= currentUser.fullName.split(' ')[0] %></span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border mt-2">
+              <li class="px-3 py-2 border-bottom">
+                <div class="fw-semibold small"><%= currentUser.fullName %></div>
+                <div class="text-kove-muted" style="font-size: 0.78rem;"><%= currentUser.email %></div>
+              </li>
+              <li><a class="dropdown-item py-2" href="/dashboard/guest"><i class="bi bi-suitcase-lg me-2"></i>Guest Dashboard</a></li>
+              <% if (currentUser.isHost()) { %>
+                <li><a class="dropdown-item py-2" href="/dashboard/host"><i class="bi bi-houses me-2"></i>Host Dashboard</a></li>
+                <li><a class="dropdown-item py-2" href="/listings/new"><i class="bi bi-plus-circle me-2"></i>Create Listing</a></li>
+              <% } else { %>
+                <li><a class="dropdown-item py-2" href="/become-host"><i class="bi bi-key me-2"></i>Become a Host</a></li>
+              <% } %>
+              <li><a class="dropdown-item py-2" href="/wishlist"><i class="bi bi-heart me-2"></i>Wishlist</a></li>
+              <li><a class="dropdown-item py-2" href="/profile"><i class="bi bi-person-gear me-2"></i>Profile Settings</a></li>
+              <li><hr class="dropdown-divider" /></li>
+              <li>
+                <form action="/logout" method="POST">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <button type="submit" class="dropdown-item py-2 text-danger">
+                    <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+                  </button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        <% } else { %>
+          <a href="/login" class="btn btn-sm btn-kove-outline">Sign In</a>
+          <a href="/register" class="btn btn-sm btn-kove">Join Kove</a>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</nav>
+

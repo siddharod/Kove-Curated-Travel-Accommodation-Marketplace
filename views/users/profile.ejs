@@ -1,0 +1,69 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5" style="max-width: 780px;">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1">Account &amp; Profile</h1>
+      <p class="text-kove-secondary mb-0">Manage your public profile details and host preferences.</p>
+    </div>
+    <a href="/dashboard/guest" class="btn btn-kove-outline btn-sm">Back to Dashboard</a>
+  </div>
+
+  <div class="kove-surface p-4 p-md-5">
+    <div class="d-flex align-items-center gap-3 pb-4 mb-4 border-bottom">
+      <div class="kove-avatar-circle" style="width: 64px; height: 64px; font-size: 1.4rem;">
+        <% if (user.avatar && user.avatar.url) { %>
+          <img src="<%= user.avatar.url %>" alt="<%= user.fullName %>" />
+        <% } else { %>
+          <%= user.fullName.charAt(0).toUpperCase() %>
+        <% } %>
+      </div>
+      <div>
+        <h2 class="h5 fw-bold mb-1"><%= user.fullName %></h2>
+        <div class="small text-kove-secondary"><%= user.email %></div>
+        <div class="mt-1 d-flex gap-2">
+          <% user.roles.forEach((role) => { %>
+            <span class="badge rounded-pill text-bg-dark text-capitalize"><%= role %></span>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+
+    <form
+      action="/profile?_method=PUT&_csrf=<%= csrfToken %>"
+      method="POST"
+      enctype="multipart/form-data"
+      class="needs-validation"
+      novalidate
+    >
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label for="profName" class="form-label">Full name</label>
+          <input id="profName" name="fullName" type="text" class="form-control" required minlength="2" maxlength="80" value="<%= user.fullName %>" />
+        </div>
+        <div class="col-md-6">
+          <label for="profPhone" class="form-label">Phone number</label>
+          <input id="profPhone" name="phone" type="text" class="form-control" maxlength="30" value="<%= user.phone || '' %>" placeholder="+1 (555) 234-5678" />
+        </div>
+        <div class="col-md-6">
+          <label for="profLocation" class="form-label">Home city / region</label>
+          <input id="profLocation" name="location" type="text" class="form-control" maxlength="100" value="<%= user.location || '' %>" placeholder="Lisbon, Portugal" />
+        </div>
+        <div class="col-md-6">
+          <label for="profAvatar" class="form-label">Profile photo (optional)</label>
+          <input id="profAvatar" name="avatar" type="file" class="form-control" accept="image/jpeg,image/png,image/webp,image/avif" />
+        </div>
+        <div class="col-12">
+          <label for="profBio" class="form-label">About you</label>
+          <textarea id="profBio" name="bio" rows="3" class="form-control" maxlength="500" placeholder="Share a bit about your travel style or hosting philosophy..."><%= user.bio || '' %></textarea>
+        </div>
+      </div>
+
+      <div class="mt-4 d-flex justify-content-end gap-2">
+        <button type="submit" class="btn btn-kove" data-loading-text="Saving...">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+

@@ -1,0 +1,38 @@
+<% if (totalPages > 1) { %>
+  <%
+    const buildPageUrl = (pageNum) => {
+      const params = new URLSearchParams();
+      if (searchParams.destination) params.set('destination', searchParams.destination);
+      if (searchParams.checkIn) params.set('checkIn', searchParams.checkIn);
+      if (searchParams.checkOut) params.set('checkOut', searchParams.checkOut);
+      if (searchParams.guests) params.set('guests', searchParams.guests);
+      if (searchParams.minPrice) params.set('minPrice', searchParams.minPrice);
+      if (searchParams.maxPrice) params.set('maxPrice', searchParams.maxPrice);
+      if (searchParams.category) params.set('category', searchParams.category);
+      if (searchParams.propertyType) params.set('propertyType', searchParams.propertyType);
+      if (searchParams.minRating) params.set('minRating', searchParams.minRating);
+      if (searchParams.sort) params.set('sort', searchParams.sort);
+      if (Array.isArray(searchParams.amenities)) {
+        searchParams.amenities.forEach((a) => params.append('amenities', a));
+      }
+      params.set('page', pageNum);
+      return `/listings?${params.toString()}`;
+    };
+  %>
+  <nav aria-label="Listings pagination" class="mt-5">
+    <ul class="pagination justify-content-center gap-1">
+      <li class="page-item <%= currentPage <= 1 ? 'disabled' : '' %>">
+        <a class="page-link rounded-3" href="<%= currentPage > 1 ? buildPageUrl(currentPage - 1) : '#' %>">Previous</a>
+      </li>
+      <% for (let p = 1; p <= totalPages; p++) { %>
+        <li class="page-item <%= p === currentPage ? 'active' : '' %>">
+          <a class="page-link rounded-3" href="<%= buildPageUrl(p) %>"><%= p %></a>
+        </li>
+      <% } %>
+      <li class="page-item <%= currentPage >= totalPages ? 'disabled' : '' %>">
+        <a class="page-link rounded-3" href="<%= currentPage < totalPages ? buildPageUrl(currentPage + 1) : '#' %>">Next</a>
+      </li>
+    </ul>
+  </nav>
+<% } %>
+

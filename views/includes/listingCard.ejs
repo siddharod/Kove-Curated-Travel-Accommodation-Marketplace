@@ -1,0 +1,59 @@
+<% const isSaved = wishlistIds && wishlistIds.has(String(listing._id)); %>
+<% const coverUrl = listing.images && listing.images[0] ? listing.images[0].url : 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=900&q=80'; %>
+<article class="kove-listing-card">
+  <div class="kove-card-media">
+    <a href="/listings/<%= listing._id %>" class="d-block h-100 w-100">
+      <img src="<%= coverUrl %>" alt="<%= listing.title %> in <%= listing.city %>" loading="lazy" />
+    </a>
+    <span class="kove-card-badge"><%= listing.category %></span>
+
+    <% if (currentUser) { %>
+      <form action="/wishlist/toggle/<%= listing._id %>" method="POST" class="js-wishlist-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <button
+          type="submit"
+          class="kove-wishlist-btn <%= isSaved ? 'saved' : '' %>"
+          aria-label="<%= isSaved ? 'Remove from wishlist' : 'Save to wishlist' %>"
+          aria-pressed="<%= isSaved ? 'true' : 'false' %>"
+        >
+          <i class="bi <%= isSaved ? 'bi-heart-fill' : 'bi-heart' %>"></i>
+        </button>
+      </form>
+    <% } else { %>
+      <a href="/login" class="kove-wishlist-btn" aria-label="Sign in to save property">
+        <i class="bi bi-heart"></i>
+      </a>
+    <% } %>
+  </div>
+
+  <div class="kove-card-body">
+    <div class="d-flex justify-content-between align-items-center gap-2">
+      <span class="kove-card-location text-truncate"><%= listing.city %>, <%= listing.country %></span>
+      <span class="small fw-semibold d-inline-flex align-items-center gap-1 flex-shrink-0">
+        <i class="bi bi-star-fill text-warning"></i>
+        <%= listing.reviewCount > 0 ? listing.averageRating.toFixed(1) : 'New' %>
+        <% if (listing.reviewCount > 0) { %>
+          <span class="text-kove-muted fw-normal">(<%= listing.reviewCount %>)</span>
+        <% } %>
+      </span>
+    </div>
+
+    <a href="/listings/<%= listing._id %>" class="kove-card-title stretched-link-title">
+      <%= listing.title %>
+    </a>
+
+    <div class="kove-card-meta mb-2">
+      <%= listing.propertyType %> · Up to <%= listing.maxGuests %> guests · <%= listing.bedrooms %> bd
+    </div>
+
+    <div class="kove-card-footer">
+      <div class="kove-price">
+        $<%= listing.pricePerNight.toLocaleString() %> <span>/ night</span>
+      </div>
+      <a href="/listings/<%= listing._id %>" class="small fw-semibold text-kove-accent">
+        View stay <i class="bi bi-arrow-right"></i>
+      </a>
+    </div>
+  </div>
+</article>
+

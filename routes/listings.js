@@ -1,8 +1,10 @@
 const express = require('express');
 const Listing = require('../models/Listing');
+const Review = require('../models/Review');
 const listingController = require('../controllers/listingController');
 const bookingController = require('../controllers/bookingController');
 const reviewController = require('../controllers/reviewController');
+const availabilityController = require('../controllers/availabilityController');
 const {
   requireAuth,
   requireHost,
@@ -16,16 +18,15 @@ const {
   listingSchema,
   bookingSchema,
   reviewSchema,
+  maintenanceBlockSchema,
+  reportSchema,
   validateBody,
 } = require('../middleware/validate');
-const Review = require('../models/Review');
 
 const router = express.Router();
 
-// Discovery & Search
 router.get('/', listingController.index);
 
-// Host Create Listing
 router.get('/new', requireAuth, requireHost, listingController.renderNew);
 router.post(
   '/',
@@ -38,13 +39,39 @@ router.post(
   listingController.createListing
 );
 
-// Availability check API
 router.get('/:id/availability', bookingController.checkAvailability);
+router.get('/:id/calendar/data', availabilityController.getCalendarData);
 
-// Listing Detail
+router.post(
+  '/:id/calendar/block',
+  requireAuth,
+  requireHost,
+  verifyCsrfToken,
+  verifyListingOwnership(Listing),
+  validateBody(maintenanceBlockSchema, (req) => `/dashboard/host/calendar?listingId=${req.params.id}`),
+  availabilityController.blockDateRange
+);
+
+router.post(
+  '/:id/calendar/unblock',
+  requireAuth,
+  requireHost,
+  verifyCsrfToken,
+  verifyListingOwnership(Listing),
+  availabilityController.unblockDateRange
+);
+
+router.post(
+  '/:id/pricing-rules',
+  requireAuth,
+  requireHost,
+  verifyCsrfToken,
+  verifyListingOwnership(Listing),
+  availabilityController.updateDynamicPricingRules
+);
+
 router.get('/:id', listingController.showListing);
 
-// Host Edit / Update / Delete Listing
 router.get(
   '/:id/edit',
   requireAuth,
@@ -72,7 +99,6 @@ router.delete(
   listingController.deleteListing
 );
 
-// Bookings on Listing
 router.post(
   '/:id/bookings',
   requireAuth,
@@ -82,7 +108,6 @@ router.post(
   bookingController.createBooking
 );
 
-// Reviews on Listing
 router.post(
   '/:id/reviews',
   requireAuth,
@@ -107,5 +132,13 @@ router.delete(
   reviewController.deleteReview
 );
 
-module.exports = router;
+router.post(
+  '/:id/report',
+  requireAuth,
+  writeLimiter,
+  verifyCsrfToken,
+  validateBody(reportSchema, (req) => `/listings/${req.params.id}`),
+  listingController.reportListing
+);
 
+module.exports = router;

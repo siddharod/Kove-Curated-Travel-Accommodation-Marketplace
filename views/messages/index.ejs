@@ -1,0 +1,103 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 fw-bold mb-0">Messages</h1>
+    <a href="/listings" class="btn btn-sm btn-kove-outline">Browse Stays</a>
+  </div>
+
+  <% if (conversations.length > 0) { %>
+    <div class="kove-chat-shell">
+      <!-- Conversation List -->
+      <aside class="kove-chat-sidebar" aria-label="Conversations">
+        <% conversations.forEach((c) => { const isActive = activeConversation && String(activeConversation._id) === String(c._id); %>
+          <a href="/messages/<%= c._id %>" class="kove-chat-item <%= isActive ? 'active' : '' %>">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <div class="d-flex align-items-center gap-2 min-w-0">
+                <span class="kove-online-dot <%= c.peerOnline ? 'online' : '' %>"></span>
+                <span class="fw-bold small text-truncate"><%= c.peer ? c.peer.fullName : 'Kove Member' %></span>
+              </div>
+              <% if (c.unreadCount > 0) { %>
+                <span class="badge rounded-pill bg-danger"><%= c.unreadCount %></span>
+              <% } %>
+            </div>
+            <% if (c.listing) { %>
+              <div class="text-kove-accent text-truncate" style="font-size: 0.75rem;"><%= c.listing.title %></div>
+            <% } %>
+            <div class="small text-kove-muted text-truncate">
+              <%= c.lastMessagePreview || 'Conversation started' %>
+            </div>
+          </a>
+        <% }) %>
+      </aside>
+
+      <!-- Active Thread -->
+      <section class="kove-chat-main">
+        <% if (activeConversation) { %>
+          <div class="p-3 border-bottom border-kove d-flex flex-wrap justify-content-between align-items-center gap-2 bg-kove-subtle">
+            <div class="d-flex align-items-center gap-2">
+              <span id="peerStatusDot" class="kove-online-dot <%= peerOnline ? 'online' : '' %>"></span>
+              <div>
+                <div class="fw-bold small"><%= peer ? peer.fullName : 'Conversation' %></div>
+                <div class="text-kove-muted" style="font-size: 0.74rem;">
+                  <span id="peerStatusText"><%= peerOnline ? 'Online' : 'Offline' %></span>
+                  <% if (activeConversation.listing) { %>
+                    · <a href="/listings/<%= activeConversation.listing._id %>" class="text-decoration-underline"><%= activeConversation.listing.title %></a>
+                  <% } %>
+                  <% if (activeConversation.booking) { %>
+                    · Booking <%= activeConversation.booking.confirmationCode %>
+                  <% } %>
+                </div>
+              </div>
+            </div>
+            <span id="readReceiptStatus" class="small text-kove-muted"></span>
+          </div>
+
+          <div
+            id="koveChatMessages"
+            class="kove-chat-messages"
+            data-conversation-id="<%= activeConversation._id %>"
+            data-peer-id="<%= peer ? peer._id : '' %>"
+          >
+            <% messages.forEach((m) => { const isMine = String(m.sender._id) === String(currentUser._id); %>
+              <div id="msg-<%= m._id %>" class="kove-msg-bubble <%= isMine ? 'kove-msg-mine' : 'kove-msg-theirs' %>">
+                <div><%= m.body %></div>
+                <div class="mt-1 opacity-75" style="font-size: 0.7rem;">
+                  <%= new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) %>
+                  <% if (isMine && m.readBy && m.readBy.length > 1) { %> · Read<% } %>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+
+          <form
+            id="koveChatForm"
+            action="/messages/<%= activeConversation._id %>/send"
+            method="POST"
+            class="p-3 border-top border-kove d-flex gap-2"
+          >
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <input
+              id="koveChatInput"
+              name="body"
+              type="text"
+              class="form-control"
+              placeholder="Write a message..."
+              maxlength="2000"
+              required
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-kove px-4">Send</button>
+          </form>
+        <% } %>
+      </section>
+    </div>
+  <% } else { %>
+    <div class="kove-surface p-5 text-center">
+      <i class="bi bi-chat-square-dots fs-1 text-kove-muted"></i>
+      <h2 class="h4 fw-bold mt-3 mb-2">No conversations yet</h2>
+      <p class="text-kove-secondary mb-4">Visit any property listing or booking receipt to message a host or guest directly.</p>
+      <a href="/listings" class="btn btn-kove">Explore Stays</a>
+    </div>
+  <% } %>
+</div>
+

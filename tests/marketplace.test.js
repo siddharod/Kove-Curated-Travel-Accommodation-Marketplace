@@ -448,10 +448,11 @@ describe('Kove Marketplace Full-Stack Integration Suite', () => {
       const statuses = [raceA.status, raceB.status].sort();
       assert.deepEqual(statuses, [201, 409]);
 
-      // Search availability exclusion: booked listing must NOT appear when searching overlapping dates
+      // Search availability exclusion: booked listing must NOT appear in results when searching overlapping dates
       const availSearch = await g2.get(`/listings?checkIn=${checkIn}&checkOut=${checkOut}`);
       assert.equal(availSearch.status, 200);
-      assert.doesNotMatch(availSearch.text, /Kyoto Garden Pavilion/);
+      assert.match(availSearch.text, /Showing <strong>0<\/strong> of <strong>0<\/strong>/);
+      assert.match(availSearch.text, /No stays match your current filters/);
 
       const bookingsInDb = await Booking.find({ listing: listing._id, status: 'confirmed' });
       assert.equal(bookingsInDb.length, 1);

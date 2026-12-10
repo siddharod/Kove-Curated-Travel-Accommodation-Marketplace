@@ -1,0 +1,70 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5">
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="kove-surface p-4">
+        <h1 class="h3 fw-bold mb-1">Contact &amp; Support Centre</h1>
+        <p class="text-kove-secondary small mb-4">Need help with a reservation, payout, listing, or account? Submit a ticket below.</p>
+
+        <form
+          action="/support?_csrf=<%= csrfToken %>"
+          method="POST"
+          enctype="multipart/form-data"
+          class="needs-validation"
+          novalidate
+        >
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+          <div class="mb-3">
+            <label for="supCategory" class="form-label">Issue category</label>
+            <select id="supCategory" name="category" class="form-select" required>
+              <% Object.entries(SUPPORT_CATEGORIES).forEach(([val, label]) => { %>
+                <option value="<%= val %>"><%= label %></option>
+              <% }) %>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label for="supSubject" class="form-label">Subject</label>
+            <input id="supSubject" name="subject" type="text" class="form-control" required minlength="4" maxlength="140" placeholder="Brief summary of your question" />
+          </div>
+
+          <div class="mb-3">
+            <label for="supDesc" class="form-label">Description</label>
+            <textarea id="supDesc" name="description" rows="4" class="form-control" required minlength="10" maxlength="2000" placeholder="Include confirmation codes, dates, or steps to reproduce..."></textarea>
+          </div>
+
+          <div class="mb-4">
+            <label for="supFiles" class="form-label">Screenshots (optional, up to 3 images)</label>
+            <input id="supFiles" name="attachments" type="file" class="form-control" multiple accept="image/jpeg,image/png,image/webp" />
+          </div>
+
+          <button type="submit" class="btn btn-kove w-100" data-loading-text="Submitting ticket...">Submit Support Request</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="kove-surface p-4">
+        <h2 class="h4 fw-bold mb-3">Your Support Tickets</h2>
+        <% if (tickets.length > 0) { %>
+          <div class="list-group list-group-flush">
+            <% tickets.forEach((t) => { %>
+              <a href="/support/<%= t._id %>" class="list-group-item list-group-item-action px-0 py-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="fw-bold small"><%= t.subject %></span>
+                  <span class="kove-status-badge kove-status-<%= t.status %> text-capitalize"><%= t.status.replace('_', ' ') %></span>
+                </div>
+                <div class="text-kove-muted small mb-1"><%= SUPPORT_CATEGORIES[t.category] || t.category %> · <%= formatDateDisplay(t.createdAt) %></div>
+                <div class="small text-kove-secondary text-truncate"><%= t.description %></div>
+              </a>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="small text-kove-muted mb-0">You haven't submitted any support tickets yet.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+

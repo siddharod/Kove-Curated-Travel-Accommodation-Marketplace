@@ -5,22 +5,28 @@ const { Schema } = mongoose;
 
 const imageSchema = new Schema(
   {
-    url: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    publicId: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    caption: {
-      type: String,
-      trim: true,
-      maxlength: 140,
-      default: '',
-    },
+    url: { type: String, required: true, trim: true },
+    publicId: { type: String, required: true, trim: true },
+    caption: { type: String, trim: true, maxlength: 140, default: '' },
+  },
+  { _id: true }
+);
+
+const seasonalRateSchema = new Schema(
+  {
+    label: { type: String, required: true, trim: true, maxlength: 60 },
+    startDate: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+    endDate: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+    nightlyPrice: { type: Number, required: true, min: 10, max: 50000 },
+  },
+  { _id: true }
+);
+
+const specialDateRateSchema = new Schema(
+  {
+    dateKey: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+    nightlyPrice: { type: Number, required: true, min: 10, max: 50000 },
+    label: { type: String, trim: true, maxlength: 60, default: 'Special rate' },
   },
   { _id: true }
 );
@@ -72,22 +78,53 @@ const listingSchema = new Schema(
       min: [10, 'Minimum price per night is $10'],
       max: [50000, 'Maximum price per night is $50,000'],
     },
+    weekendSurchargePercent: {
+      type: Number,
+      default: 0,
+      min: [0, 'Weekend surcharge cannot be negative'],
+      max: [100, 'Weekend surcharge cannot exceed 100%'],
+    },
+    taxRatePercent: {
+      type: Number,
+      default: 0,
+      min: [0, 'Tax rate cannot be negative'],
+      max: [30, 'Tax rate cannot exceed 30%'],
+    },
+    seasonalRates: {
+      type: [seasonalRateSchema],
+      default: [],
+    },
+    specialDateRates: {
+      type: [specialDateRateSchema],
+      default: [],
+    },
+    minNights: {
+      type: Number,
+      default: 1,
+      min: [1, 'Minimum stay must be at least 1 night'],
+      max: [30, 'Minimum stay cannot exceed 30 nights'],
+    },
+    maxNights: {
+      type: Number,
+      default: 60,
+      min: [1, 'Maximum stay must be at least 1 night'],
+      max: [180, 'Maximum stay cannot exceed 180 nights'],
+    },
+    cancellationPolicy: {
+      type: String,
+      enum: ['flexible', 'moderate', 'strict'],
+      default: 'moderate',
+    },
     category: {
       type: String,
       required: [true, 'Category is required'],
-      enum: {
-        values: CATEGORIES,
-        message: 'Invalid property category',
-      },
+      enum: { values: CATEGORIES, message: 'Invalid property category' },
       index: true,
     },
     propertyType: {
       type: String,
       required: [true, 'Property type is required'],
-      enum: {
-        values: PROPERTY_TYPES,
-        message: 'Invalid property type',
-      },
+      enum: { values: PROPERTY_TYPES, message: 'Invalid property type' },
       index: true,
     },
     maxGuests: {
@@ -150,26 +187,10 @@ const listingSchema = new Schema(
       required: true,
       index: true,
     },
-    averageRating: {
-      type: Number,
-      default: 0,
-      min: 0,
-      max: 5,
-    },
-    reviewCount: {
-      type: Number,
-      default: 0,
-      min: 0,
-    },
-    isFeatured: {
-      type: Boolean,
-      default: false,
-    },
-    isActive: {
-      type: Boolean,
-      default: true,
-      index: true,
-    },
+    averageRating: { type: Number, default: 0, min: 0, max: 5 },
+    reviewCount: { type: Number, default: 0, min: 0 },
+    isFeatured: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true, index: true },
   },
   {
     timestamps: true,
@@ -203,4 +224,3 @@ listingSchema.index({ averageRating: -1, reviewCount: -1 });
 listingSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model('Listing', listingSchema);
-

@@ -34,7 +34,16 @@ const config = {
     apiSecret: process.env.CLOUDINARY_API_SECRET || '',
     folder: process.env.CLOUDINARY_FOLDER || 'kove_listings',
   },
+  email: {
+    host: process.env.SMTP_HOST || '',
+    port: Number(process.env.SMTP_PORT) || 587,
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    from: process.env.EMAIL_FROM || 'Kove Stays <no-reply@kove.travel>',
+  },
+  fxApiUrl: process.env.FX_API_URL || 'https://api.frankfurter.app/latest?from=USD',
+  maptilerApiKey: process.env.MAPTILER_API_KEY || '',
 };
 
 module.exports = config;
-

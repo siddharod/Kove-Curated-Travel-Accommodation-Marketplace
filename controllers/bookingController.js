@@ -2,13 +2,20 @@ const mongoose = require('mongoose');
 const Listing = require('../models/Listing');
 const Booking = require('../models/Booking');
 const BookedDate = require('../models/BookedDate');
+const BlockedDate = require('../models/BlockedDate');
+const PromoCode = require('../models/PromoCode');
+const User = require('../models/User');
 const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
-const { SERVICE_FEE_RATE } = require('../utils/constants');
-const { parseUTCDate, todayUTC, diffNights, enumerateNights } = require('../utils/dateUtils');
+const { parseUTCDate, todayUTC, diffNights, formatISODate } = require('../utils/dateUtils');
+const { calculateBookingPricing } = require('../utils/pricingService');
+const { calculateRefundEligibility } = require('../utils/cancellationService');
+const { createNotification } = require('../utils/notificationService');
+const { queueTransactionalEmail } = require('../utils/emailService');
+const { getExchangeRates, convertFromUSD } = require('../utils/currencyService');
 const { wantsJson } = require('../middleware/auth');
 
-async function validateAndPriceBooking({ listingId, userId, checkInRaw, checkOutRaw, guestsRaw }) {
+async function validateAndPriceBooking({ listingId, userId, checkInRaw, checkOutRaw, guestsRaw, promoCode = '' }) {
   const listing = await Listing.findById(listingId);
   if (!listing || !listing.isActive) {
     throw new AppError('The selected property listing was not found.', 404);
@@ -33,8 +40,13 @@ async function validateAndPriceBooking({ listingId, userId, checkInRaw, checkOut
   }
 
   const nights = diffNights(checkIn, checkOut);
-  if (nights > 60) {
-    throw new AppError('Single bookings cannot exceed 60 nights.', 400);
+  const minNights = listing.minNights || 1;
+  const maxNights = listing.maxNights || 60;
+  if (nights < minNights) {
+    throw new AppError(`Minimum stay for this property is ${minNights} night(s).`, 400);
+  }
+  if (nights > maxNights) {
+    throw new AppError(`Maximum stay for this property is ${maxNights} night(s).`, 400);
   }
 
   const guestsCount = Number(guestsRaw);
@@ -48,22 +60,20 @@ async function validateAndPriceBooking({ listingId, userId, checkInRaw, checkOut
     );
   }
 
-  const nightsKeys = enumerateNights(checkIn, checkOut);
-  const subtotal = nights * listing.pricePerNight;
-  const serviceFee = Math.round(subtotal * SERVICE_FEE_RATE);
-  const totalAmount = subtotal + serviceFee;
+  const pricing = await calculateBookingPricing({
+    listing,
+    checkIn,
+    checkOut,
+    promoCode,
+    userId,
+  });
 
   return {
     listing,
     checkIn,
     checkOut,
-    nights,
-    nightsKeys,
     guestsCount,
-    pricePerNight: listing.pricePerNight,
-    subtotal,
-    serviceFee,
-    totalAmount,
+    ...pricing,
   };
 }
 
@@ -76,25 +86,71 @@ function isTransactionUnsupportedError(err) {
   );
 }
 
+async function applyPromoRedemption(promoDoc, userId, session = null) {
+  if (!promoDoc) return;
+  const opts = session ? { session } : {};
+  const existingIdx = (promoDoc.redemptions || []).findIndex(
+    (r) => String(r.user) === String(userId)
+  );
+
+  // Atomic check against usageLimit and perUserLimit
+  const updated = await PromoCode.findOneAndUpdate(
+    {
+      _id: promoDoc._id,
+      isActive: true,
+      usedCount: { $lt: promoDoc.usageLimit },
+    },
+    { $inc: { usedCount: 1 } },
+    { new: true, ...opts }
+  );
+
+  if (!updated) {
+    throw new AppError('Promo code usage limit reached during checkout.', 409);
+  }
+
+  if (existingIdx >= 0) {
+    updated.redemptions[existingIdx].count += 1;
+  } else {
+    updated.redemptions.push({ user: userId, count: 1 });
+  }
+  await updated.save(opts);
+}
+
 async function persistBookingWithLocks(data, specialRequests = '') {
   const bookingId = new mongoose.Types.ObjectId();
 
   const createRecords = async (session = null) => {
     const opts = session ? { session } : undefined;
 
-    const overlapping = await Booking.findOne(
-      {
-        listing: data.listing._id,
-        status: 'confirmed',
-        checkIn: { $lt: data.checkOut },
-        checkOut: { $gt: data.checkIn },
-      },
-      null,
-      opts
-    );
+    const [overlapping, blockedOverlap] = await Promise.all([
+      Booking.findOne(
+        {
+          listing: data.listing._id,
+          status: 'confirmed',
+          checkIn: { $lt: data.checkOut },
+          checkOut: { $gt: data.checkIn },
+        },
+        null,
+        opts
+      ),
+      BlockedDate.findOne(
+        {
+          listing: data.listing._id,
+          dateKey: { $in: data.nightsKeys },
+        },
+        null,
+        opts
+      ),
+    ]);
 
     if (overlapping) {
       throw new AppError('Selected dates overlap with an existing confirmed reservation.', 409);
+    }
+    if (blockedOverlap) {
+      throw new AppError(
+        `Date ${blockedOverlap.dateKey} is blocked by the host for maintenance or personal hold.`,
+        409
+      );
     }
 
     const lockDocs = data.nightsKeys.map((dateKey) => ({
@@ -112,6 +168,10 @@ async function persistBookingWithLocks(data, specialRequests = '') {
       throw lockErr;
     }
 
+    if (data.promoDoc) {
+      await applyPromoRedemption(data.promoDoc, data.guestId, session);
+    }
+
     const [created] = await Booking.create(
       [
         {
@@ -126,6 +186,17 @@ async function persistBookingWithLocks(data, specialRequests = '') {
           pricePerNight: data.pricePerNight,
           serviceFee: data.serviceFee,
           totalAmount: data.totalAmount,
+          priceBreakdown: {
+            baseTotal: data.baseTotal,
+            weekendCharges: data.weekendCharges,
+            seasonalAdjustment: data.seasonalAdjustment,
+            serviceFee: data.serviceFee,
+            taxes: data.taxes,
+            promoCode: data.promoCode || '',
+            promoDiscount: data.promoDiscount || 0,
+            currency: 'USD',
+          },
+          cancellationPolicySnapshot: data.listing.cancellationPolicy || 'moderate',
           status: 'confirmed',
           specialRequests,
         },
@@ -136,7 +207,6 @@ async function persistBookingWithLocks(data, specialRequests = '') {
     return created;
   };
 
-  // Attempt full multi-document ACID transaction when running on a replica set / Atlas
   const session = await mongoose.startSession();
   try {
     let createdBooking = null;
@@ -148,7 +218,6 @@ async function persistBookingWithLocks(data, specialRequests = '') {
     if (!isTransactionUnsupportedError(err)) {
       throw err;
     }
-    // Standalone MongoDB fallback: BookedDate unique compound index guarantees atomic lock
     try {
       return await createRecords(null);
     } catch (fallbackErr) {
@@ -162,7 +231,7 @@ async function persistBookingWithLocks(data, specialRequests = '') {
 }
 
 exports.checkAvailability = catchAsync(async (req, res) => {
-  const { checkIn, checkOut, guests } = req.query;
+  const { checkIn, checkOut, guests, promoCode } = req.query;
   const listing = await Listing.findById(req.params.id);
   if (!listing || !listing.isActive) {
     return res.status(404).json({ available: false, message: 'Listing not found.' });
@@ -182,6 +251,20 @@ exports.checkAvailability = catchAsync(async (req, res) => {
     return res.status(400).json({ available: false, message: 'Check-out must be after check-in.' });
   }
 
+  const nights = diffNights(start, end);
+  if (nights < (listing.minNights || 1)) {
+    return res.status(400).json({
+      available: false,
+      message: `Minimum stay is ${listing.minNights || 1} night(s).`,
+    });
+  }
+  if (nights > (listing.maxNights || 60)) {
+    return res.status(400).json({
+      available: false,
+      message: `Maximum stay is ${listing.maxNights || 60} night(s).`,
+    });
+  }
+
   const guestsCount = Number(guests || 1);
   if (guestsCount > listing.maxGuests) {
     return res.status(400).json({
@@ -190,36 +273,64 @@ exports.checkAvailability = catchAsync(async (req, res) => {
     });
   }
 
-  const nightsKeys = enumerateNights(start, end);
-  const [conflictLock, conflictBooking] = await Promise.all([
-    BookedDate.findOne({ listing: listing._id, dateKey: { $in: nightsKeys } }).lean(),
+  let pricing;
+  try {
+    pricing = await calculateBookingPricing({
+      listing,
+      checkIn: start,
+      checkOut: end,
+      promoCode: promoCode || '',
+      userId: req.user ? req.user._id : null,
+    });
+  } catch (promoErr) {
+    return res.status(400).json({
+      available: false,
+      message: promoErr.message,
+    });
+  }
+
+  const [conflictLock, conflictBooking, blockedOverlap] = await Promise.all([
+    BookedDate.findOne({ listing: listing._id, dateKey: { $in: pricing.nightsKeys } }).lean(),
     Booking.findOne({
       listing: listing._id,
       status: 'confirmed',
       checkIn: { $lt: end },
       checkOut: { $gt: start },
     }).lean(),
+    BlockedDate.findOne({ listing: listing._id, dateKey: { $in: pricing.nightsKeys } }).lean(),
   ]);
 
-  if (conflictLock || conflictBooking) {
+  if (conflictLock || conflictBooking || blockedOverlap) {
     return res.json({
       available: false,
-      message: 'Some of your selected dates are already booked.',
+      message: blockedOverlap
+        ? 'Some selected dates are blocked by the host for maintenance.'
+        : 'Some of your selected dates are already booked.',
     });
   }
 
-  const nights = nightsKeys.length;
-  const subtotal = nights * listing.pricePerNight;
-  const serviceFee = Math.round(subtotal * SERVICE_FEE_RATE);
-  const totalAmount = subtotal + serviceFee;
+  const activeCurrency = res.locals.activeCurrency || 'USD';
+  const fx = await getExchangeRates();
+  const convertedTotal = Math.round(convertFromUSD(pricing.totalAmount, activeCurrency, fx.rates));
 
   return res.json({
     available: true,
-    nights,
-    pricePerNight: listing.pricePerNight,
-    subtotal,
-    serviceFee,
-    totalAmount,
+    nights: pricing.nights,
+    pricePerNight: pricing.pricePerNight,
+    baseTotal: pricing.baseTotal,
+    weekendCharges: pricing.weekendCharges,
+    seasonalAdjustment: pricing.seasonalAdjustment,
+    subtotal: pricing.accommodationSubtotal,
+    serviceFee: pricing.serviceFee,
+    taxes: pricing.taxes,
+    taxRatePercent: pricing.taxRatePercent,
+    promoCode: pricing.promoCode,
+    promoDiscount: pricing.promoDiscount,
+    promoMessage: pricing.promoMessage,
+    totalAmount: pricing.totalAmount,
+    displayCurrency: activeCurrency,
+    convertedTotal,
+    cancellationPolicy: listing.cancellationPolicy || 'moderate',
   });
 });
 
@@ -231,6 +342,7 @@ exports.createBooking = catchAsync(async (req, res) => {
       checkInRaw: req.body.checkIn,
       checkOutRaw: req.body.checkOut,
       guestsRaw: req.body.guestsCount,
+      promoCode: req.body.promoCode || '',
     });
 
     const booking = await persistBookingWithLocks(
@@ -238,12 +350,69 @@ exports.createBooking = catchAsync(async (req, res) => {
       req.body.specialRequests || ''
     );
 
+    const hostUser = await User.findById(validated.listing.host).select('fullName email');
+
+    // Persistent in-app notifications (non-blocking)
+    await Promise.allSettled([
+      createNotification({
+        recipientId: req.user._id,
+        type: 'booking_confirmed',
+        title: `Booking Confirmed · ${booking.confirmationCode}`,
+        message: `Your stay at ${validated.listing.title} (${formatISODate(booking.checkIn)} → ${formatISODate(booking.checkOut)}) is confirmed.`,
+        link: `/bookings/${booking._id}`,
+      }),
+      createNotification({
+        recipientId: validated.listing.host,
+        type: 'new_reservation',
+        title: `New Reservation · ${booking.confirmationCode}`,
+        message: `${req.user.fullName} booked ${validated.listing.title} for ${booking.nights} night(s).`,
+        link: `/bookings/${booking._id}`,
+      }),
+    ]);
+
+    // Asynchronous transactional emails (never blocks booking HTTP response)
+    queueTransactionalEmail({
+      to: req.user.email,
+      template: 'bookingConfirmation',
+      payload: {
+        guestName: req.user.fullName,
+        listingTitle: validated.listing.title,
+        city: validated.listing.city,
+        confirmationCode: booking.confirmationCode,
+        checkIn: formatISODate(booking.checkIn),
+        checkOut: formatISODate(booking.checkOut),
+        nights: booking.nights,
+        totalAmount: booking.totalAmount,
+        bookingId: String(booking._id),
+      },
+      idempotencyKey: `booking-confirm-guest-${booking._id}`,
+    });
+
+    if (hostUser && hostUser.email) {
+      queueTransactionalEmail({
+        to: hostUser.email,
+        template: 'newHostReservation',
+        payload: {
+          hostName: hostUser.fullName,
+          guestName: req.user.fullName,
+          listingTitle: validated.listing.title,
+          confirmationCode: booking.confirmationCode,
+          checkIn: formatISODate(booking.checkIn),
+          checkOut: formatISODate(booking.checkOut),
+          totalAmount: booking.totalAmount,
+          bookingId: String(booking._id),
+        },
+        idempotencyKey: `booking-confirm-host-${booking._id}`,
+      });
+    }
+
     if (wantsJson(req)) {
       return res.status(201).json({
         status: 'success',
         bookingId: booking._id,
         confirmationCode: booking.confirmationCode,
         totalAmount: booking.totalAmount,
+        priceBreakdown: booking.priceBreakdown,
       });
     }
 
@@ -280,30 +449,42 @@ exports.showBooking = catchAsync(async (req, res, next) => {
   const userId = String(req.user._id);
   const isGuest = String(booking.guest._id) === userId;
   const isHost = String(booking.host._id) === userId;
+  const isAdmin = req.user.isAdmin();
 
-  if (!isGuest && !isHost) {
+  if (!isGuest && !isHost && !isAdmin) {
     return next(new AppError('You do not have permission to view this booking.', 403));
   }
+
+  const refundPreview =
+    booking.status === 'confirmed'
+      ? calculateRefundEligibility({ booking, cancelledBy: isHost ? 'host' : 'guest' })
+      : booking.refundCalculation;
 
   return res.render('bookings/show', {
     pageTitle: `Reservation ${booking.confirmationCode}`,
     booking,
     isGuest,
     isHost,
+    refundPreview,
   });
 });
 
 exports.cancelBooking = catchAsync(async (req, res, next) => {
-  const booking = await Booking.findById(req.params.id);
+  const booking = await Booking.findById(req.params.id)
+    .populate('listing', 'title')
+    .populate('guest', 'fullName email')
+    .populate('host', 'fullName email');
+
   if (!booking) {
     return next(new AppError('Booking not found.', 404));
   }
 
   const userId = String(req.user._id);
-  const isGuest = String(booking.guest) === userId;
-  const isHost = String(booking.host) === userId;
+  const isGuest = String(booking.guest._id) === userId;
+  const isHost = String(booking.host._id) === userId;
+  const isAdmin = req.user.isAdmin();
 
-  if (!isGuest && !isHost) {
+  if (!isGuest && !isHost && !isAdmin) {
     return next(new AppError('You do not have permission to cancel this reservation.', 403));
   }
 
@@ -317,15 +498,63 @@ exports.cancelBooking = catchAsync(async (req, res, next) => {
     return res.redirect(`/bookings/${booking._id}`);
   }
 
+  const actorRole = isAdmin ? 'admin' : isHost ? 'host' : 'guest';
+  const refundCalc = calculateRefundEligibility({ booking, cancelledBy: actorRole });
+
   booking.status = 'cancelled';
   booking.cancelledAt = new Date();
-  booking.cancelledBy = isHost ? 'host' : 'guest';
+  booking.cancelledBy = actorRole;
+  booking.cancellationReason = String(req.body.cancellationReason || '').trim().slice(0, 500);
+  booking.refundCalculation = refundCalc;
   await booking.save();
 
-  // Release locked dates immediately so other travelers can book those nights
   await BookedDate.deleteMany({ booking: booking._id });
 
-  req.flash('success', `Reservation ${booking.confirmationCode} has been cancelled.`);
+  const counterpartyId = isHost ? booking.guest._id : booking.host._id;
+  await createNotification({
+    recipientId: counterpartyId,
+    type: 'booking_cancelled',
+    title: `Booking Cancelled · ${booking.confirmationCode}`,
+    message: `Reservation for ${booking.listing.title} was cancelled by the ${actorRole}. Refund eligibility: ${refundCalc.refundPercent}% ($${refundCalc.eligibleAmount}).`,
+    link: `/bookings/${booking._id}`,
+  });
+
+  const executionNote =
+    refundCalc.executionStatus === 'calculated_pending_gateway'
+      ? 'Calculated eligibility — no automatic payment gateway configured'
+      : 'Non-refundable under policy';
+
+  if (booking.guest && booking.guest.email) {
+    queueTransactionalEmail({
+      to: booking.guest.email,
+      template: 'bookingCancellation',
+      payload: {
+        recipientName: booking.guest.fullName,
+        confirmationCode: booking.confirmationCode,
+        listingTitle: booking.listing.title,
+        checkIn: formatISODate(booking.checkIn),
+        checkOut: formatISODate(booking.checkOut),
+        cancelledBy: actorRole,
+        refundPercent: refundCalc.refundPercent,
+        eligibleAmount: refundCalc.eligibleAmount,
+        executionNote,
+        bookingId: String(booking._id),
+      },
+      idempotencyKey: `booking-cancel-guest-${booking._id}`,
+    });
+  }
+
+  if (wantsJson(req)) {
+    return res.json({
+      status: 'success',
+      bookingStatus: booking.status,
+      refundCalculation: booking.refundCalculation,
+    });
+  }
+
+  req.flash(
+    'success',
+    `Reservation ${booking.confirmationCode} cancelled. Eligible refund under ${booking.cancellationPolicySnapshot} policy: ${refundCalc.refundPercent}% ($${refundCalc.eligibleAmount}).`
+  );
   return res.redirect(isHost ? '/dashboard/host' : '/dashboard/guest');
 });
-

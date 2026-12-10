@@ -22,6 +22,10 @@ const listingRoutes = require('./routes/listings');
 const bookingRoutes = require('./routes/bookings');
 const wishlistRoutes = require('./routes/wishlists');
 const dashboardRoutes = require('./routes/dashboards');
+const messageRoutes = require('./routes/messages');
+const notificationRoutes = require('./routes/notifications');
+const supportRoutes = require('./routes/support');
+const adminRoutes = require('./routes/admin');
 
 function createApp(options = {}) {
   const app = express();
@@ -37,6 +41,7 @@ function createApp(options = {}) {
 
   app.use(
     helmet({
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
@@ -56,10 +61,19 @@ function createApp(options = {}) {
             'https://res.cloudinary.com',
             'https://images.unsplash.com',
             'https://plus.unsplash.com',
+            'https://*.basemaps.cartocdn.com',
+            'https://tile.openstreetmap.org',
             'https://*.tile.openstreetmap.org',
             'https://unpkg.com',
           ],
-          connectSrc: ["'self'", 'https://*.tile.openstreetmap.org'],
+          connectSrc: [
+            "'self'",
+            'ws:',
+            'wss:',
+            'https://*.basemaps.cartocdn.com',
+            'https://tile.openstreetmap.org',
+            'https://*.tile.openstreetmap.org',
+          ],
           objectSrc: ["'none'"],
           upgradeInsecureRequests: config.isProduction ? [] : null,
         },
@@ -75,7 +89,7 @@ function createApp(options = {}) {
   app.use(methodOverride('_method'));
   app.use(noSqlSanitize);
 
-  const sessionConfig = {
+  const sessionMiddleware = session({
     name: 'kove.sid',
     secret: config.sessionSecret,
     resave: false,
@@ -93,9 +107,10 @@ function createApp(options = {}) {
       secure: config.isProduction,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     },
-  };
+  });
 
-  app.use(session(sessionConfig));
+  app.sessionMiddleware = sessionMiddleware;
+  app.use(sessionMiddleware);
   app.use(flash());
 
   configurePassport(passport);
@@ -115,6 +130,10 @@ function createApp(options = {}) {
   app.use('/bookings', bookingRoutes);
   app.use('/wishlist', wishlistRoutes);
   app.use('/dashboard', dashboardRoutes);
+  app.use('/messages', messageRoutes);
+  app.use('/notifications', notificationRoutes);
+  app.use('/support', supportRoutes);
+  app.use('/admin', adminRoutes);
 
   app.use(notFoundHandler);
   app.use(globalErrorHandler);
@@ -123,4 +142,3 @@ function createApp(options = {}) {
 }
 
 module.exports = { createApp };
-

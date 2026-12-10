@@ -1,0 +1,52 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5" style="max-width: 760px;">
+  <a href="/support" class="small text-kove-secondary"><i class="bi bi-arrow-left me-1"></i> Back to Support Centre</a>
+
+  <div class="kove-surface p-4 p-md-5 mt-3">
+    <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+      <div>
+        <span class="small text-kove-muted"><%= SUPPORT_CATEGORIES[ticket.category] || ticket.category %></span>
+        <h1 class="h3 fw-bold mb-0"><%= ticket.subject %></h1>
+      </div>
+      <span class="kove-status-badge kove-status-<%= ticket.status %> text-capitalize"><%= ticket.status.replace('_', ' ') %></span>
+    </div>
+
+    <div class="small text-kove-muted mb-4">
+      Submitted on <%= formatDateDisplay(ticket.createdAt) %>
+    </div>
+
+    <div class="p-3 rounded-3 bg-kove-subtle mb-4">
+      <p class="mb-0 small" style="white-space: pre-line;"><%= ticket.description %></p>
+    </div>
+
+    <% if (ticket.attachments && ticket.attachments.length > 0) { %>
+      <div class="mb-4">
+        <div class="small fw-bold mb-2">Attachments</div>
+        <div class="row row-cols-3 g-2">
+          <% ticket.attachments.forEach((a) => { %>
+            <div class="col">
+              <a href="<%= a.url %>" target="_blank" rel="noopener noreferrer">
+                <img src="<%= a.url %>" alt="Support screenshot" class="w-100 rounded-3" style="height: 110px; object-fit: cover;" />
+              </a>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+    <% } %>
+
+    <div class="border-top border-kove pt-4">
+      <h2 class="h6 fw-bold mb-2">Administrator Response</h2>
+      <% if (ticket.adminResponse) { %>
+        <div class="p-3 rounded-3 border border-kove">
+          <p class="small mb-1"><%= ticket.adminResponse %></p>
+          <div class="text-kove-muted" style="font-size: 0.74rem;">
+            Responded <%= ticket.respondedAt ? formatDateDisplay(ticket.respondedAt) : '' %>
+          </div>
+        </div>
+      <% } else { %>
+        <p class="small text-kove-muted mb-0">Our support team is reviewing your request.</p>
+      <% } %>
+    </div>
+  </div>
+</div>
+

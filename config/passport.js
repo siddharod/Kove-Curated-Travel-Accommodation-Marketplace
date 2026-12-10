@@ -20,12 +20,17 @@ function configurePassport(passport) {
             return done(null, false, { message: 'Invalid email or password.' });
           }
 
+          if (user.isSuspended) {
+            return done(null, false, {
+              message: 'This account has been suspended. Please contact support for assistance.',
+            });
+          }
+
           const isMatch = await user.comparePassword(password);
           if (!isMatch) {
             return done(null, false, { message: 'Invalid email or password.' });
           }
 
-          // Strip passwordHash before attaching user to req.user
           const safeUser = await User.findById(user._id);
           return done(null, safeUser);
         } catch (err) {
@@ -42,7 +47,7 @@ function configurePassport(passport) {
   passport.deserializeUser(async (id, done) => {
     try {
       const user = await User.findById(id);
-      if (!user) {
+      if (!user || user.isSuspended) {
         return done(null, false);
       }
       return done(null, user);
@@ -53,4 +58,3 @@ function configurePassport(passport) {
 }
 
 module.exports = configurePassport;
-

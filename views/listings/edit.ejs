@@ -3,7 +3,7 @@
   <div class="mb-4">
     <a href="/listings/<%= listing._id %>" class="small text-kove-secondary"><i class="bi bi-arrow-left me-1"></i> Back to listing</a>
     <h1 class="h2 fw-bold mt-2 mb-1">Edit Property</h1>
-    <p class="text-kove-secondary mb-0">Update details, manage gallery photos, or adjust pricing.</p>
+    <p class="text-kove-secondary mb-0">Update details, pricing rules, cancellation policy, or manage gallery photos.</p>
   </div>
 
   <form
@@ -53,8 +53,25 @@
         <input id="country" name="country" type="text" class="form-control" required value="<%= listing.country %>" />
       </div>
       <div class="col-md-4">
-        <label for="pricePerNight" class="form-label">Price per night (USD)</label>
+        <label for="pricePerNight" class="form-label">Base price / night (USD)</label>
         <input id="pricePerNight" name="pricePerNight" type="number" min="10" max="50000" class="form-control" required value="<%= listing.pricePerNight %>" />
+      </div>
+
+      <div class="col-md-4">
+        <label for="cancellationPolicy" class="form-label">Cancellation policy</label>
+        <select id="cancellationPolicy" name="cancellationPolicy" class="form-select">
+          <option value="flexible" <%= listing.cancellationPolicy === 'flexible' ? 'selected' : '' %>>Flexible</option>
+          <option value="moderate" <%= (listing.cancellationPolicy || 'moderate') === 'moderate' ? 'selected' : '' %>>Moderate</option>
+          <option value="strict" <%= listing.cancellationPolicy === 'strict' ? 'selected' : '' %>>Strict</option>
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="weekendSurchargePercent" class="form-label">Weekend surcharge (%)</label>
+        <input id="weekendSurchargePercent" name="weekendSurchargePercent" type="number" min="0" max="100" value="<%= listing.weekendSurchargePercent || 0 %>" class="form-control" />
+      </div>
+      <div class="col-md-4">
+        <label for="taxRatePercent" class="form-label">Occupancy tax (%)</label>
+        <input id="taxRatePercent" name="taxRatePercent" type="number" min="0" max="30" value="<%= listing.taxRatePercent ?? 8 %>" class="form-control" />
       </div>
 
       <div class="col-md-6">
@@ -66,17 +83,25 @@
         <input id="exactAddress" name="exactAddress" type="text" class="form-control" value="<%= listing.exactAddress || '' %>" />
       </div>
 
-      <div class="col-4">
+      <div class="col-6 col-md-2">
         <label for="maxGuests" class="form-label">Max guests</label>
         <input id="maxGuests" name="maxGuests" type="number" min="1" max="20" value="<%= listing.maxGuests %>" class="form-control" required />
       </div>
-      <div class="col-4">
+      <div class="col-6 col-md-2">
         <label for="bedrooms" class="form-label">Bedrooms</label>
         <input id="bedrooms" name="bedrooms" type="number" min="0" max="20" value="<%= listing.bedrooms %>" class="form-control" required />
       </div>
-      <div class="col-4">
+      <div class="col-4 col-md-2">
         <label for="bathrooms" class="form-label">Bathrooms</label>
         <input id="bathrooms" name="bathrooms" type="number" min="0.5" max="20" step="0.5" value="<%= listing.bathrooms %>" class="form-control" required />
+      </div>
+      <div class="col-4 col-md-3">
+        <label for="minNights" class="form-label">Min nights</label>
+        <input id="minNights" name="minNights" type="number" min="1" max="30" value="<%= listing.minNights || 1 %>" class="form-control" />
+      </div>
+      <div class="col-4 col-md-3">
+        <label for="maxNights" class="form-label">Max nights</label>
+        <input id="maxNights" name="maxNights" type="number" min="1" max="180" value="<%= listing.maxNights || 60 %>" class="form-control" />
       </div>
 
       <div class="col-12 mt-4">
@@ -113,13 +138,12 @@
         </div>
       </div>
 
-      <!-- Existing Images with Individual Remove Option -->
       <div class="col-12 mt-4">
         <label class="form-label d-block">Current Gallery (select any to remove)</label>
         <div class="row row-cols-2 row-cols-sm-4 g-3">
           <% listing.images.forEach((img, idx) => { %>
             <div class="col">
-              <div class="border rounded-3 p-2 bg-kove-subtle">
+              <div class="border border-kove rounded-3 p-2 bg-kove-subtle">
                 <img src="<%= img.url %>" alt="Listing photo <%= idx + 1 %>" class="w-100 rounded-2 mb-2" style="height: 100px; object-fit: cover;" />
                 <div class="form-check small">
                   <input class="form-check-input" type="checkbox" name="removeImages" value="<%= img._id %>" id="rmImg<%= idx %>" />
@@ -137,10 +161,9 @@
       </div>
     </div>
 
-    <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+    <div class="mt-4 pt-3 border-top border-kove d-flex justify-content-end gap-2">
       <a href="/listings/<%= listing._id %>" class="btn btn-kove-outline">Cancel</a>
       <button type="submit" class="btn btn-kove px-4" data-loading-text="Saving changes...">Save Changes</button>
     </div>
   </form>
 </div>
-

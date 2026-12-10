@@ -1,6 +1,6 @@
 <footer class="kove-footer">
   <div class="container">
-    <div class="row g-4 pb-4 border-bottom">
+    <div class="row g-4 pb-4 border-bottom border-kove">
       <div class="col-lg-4">
         <a class="kove-brand mb-3" href="/">
           <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -33,27 +33,28 @@
         <h3 class="kove-footer-heading">Hosting</h3>
         <a class="kove-footer-link" href="/become-host">Host on Kove</a>
         <a class="kove-footer-link" href="/listings/new">List a Property</a>
-        <a class="kove-footer-link" href="/dashboard/host">Host Dashboard</a>
-        <a class="kove-footer-link" href="/help">Hosting Guidelines</a>
+        <a class="kove-footer-link" href="/dashboard/host/calendar">Availability Calendar</a>
+        <a class="kove-footer-link" href="/dashboard/host/analytics">Host Analytics</a>
+        <a class="kove-footer-link" href="/verification">Host Verification</a>
       </div>
 
       <div class="col-6 col-md-4 col-lg-3">
-        <h3 class="kove-footer-heading">Company & Support</h3>
+        <h3 class="kove-footer-heading">Company &amp; Support</h3>
         <a class="kove-footer-link" href="/about">About Kove</a>
-        <a class="kove-footer-link" href="/help">Help & Contact</a>
+        <a class="kove-footer-link" href="/help">Help &amp; FAQ</a>
+        <a class="kove-footer-link" href="/support">Support Centre</a>
         <a class="kove-footer-link" href="/privacy">Privacy Policy</a>
-        <a class="kove-footer-link" href="/terms">Terms & Conditions</a>
+        <a class="kove-footer-link" href="/terms">Terms &amp; Conditions</a>
       </div>
     </div>
 
     <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center pt-3 gap-2 small text-kove-muted">
       <div>&copy; <%= new Date().getFullYear() %> Kove Travel Marketplace. All rights reserved.</div>
       <div class="d-flex gap-3">
-        <span>USD ($)</span>
+        <span>Displaying: <%= activeCurrency %> (Settlement: USD)</span>
         <span>·</span>
-        <span>OpenStreetMap &amp; Cloudinary Powered</span>
+        <a href="/sitemap.xml">Sitemap</a>
       </div>
     </div>
   </div>
 </footer>
-

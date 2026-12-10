@@ -1,0 +1,152 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <a href="/dashboard/host" class="small text-kove-secondary"><i class="bi bi-arrow-left me-1"></i> Host Dashboard</a>
+      <h1 class="h2 fw-bold mt-1 mb-0">Host Analytics</h1>
+      <p class="text-kove-secondary small mb-0">Confirmed &amp; completed booking metrics (cancelled reservations strictly excluded from revenue).</p>
+    </div>
+
+    <form action="/dashboard/host/analytics" method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+      <select name="range" class="form-select form-select-sm" style="width: auto;">
+        <option value="6m" <%= range === '6m' ? 'selected' : '' %>>Last 6 months</option>
+        <option value="12m" <%= range === '12m' ? 'selected' : '' %>>Last 12 months</option>
+        <option value="all" <%= range === 'all' ? 'selected' : '' %>>All time</option>
+      </select>
+      <select name="listingId" class="form-select form-select-sm" style="width: auto;">
+        <option value="">All properties</option>
+        <% hostListings.forEach((l) => { %>
+          <option value="<%= l._id %>" <%= String(selectedListingId) === String(l._id) ? 'selected' : '' %>>
+            <%= l.title %>
+          </option>
+        <% }) %>
+      </select>
+      <button type="submit" class="btn btn-sm btn-kove">Apply</button>
+    </form>
+  </div>
+
+  <!-- Metrics Grid -->
+  <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-3 mb-4">
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">Listings</div>
+        <div class="kove-stat-value"><%= metrics.totalListings %></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">This Month</div>
+        <div class="kove-stat-value">$<%= metrics.monthlyRevenue.toLocaleString() %></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">Range Revenue</div>
+        <div class="kove-stat-value">$<%= metrics.totalRevenue.toLocaleString() %></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">Bookings</div>
+        <div class="kove-stat-value"><%= metrics.totalBookings %></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">Occupancy</div>
+        <div class="kove-stat-value"><%= metrics.averageOccupancyRate %>%</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="kove-stat-card">
+        <div class="kove-stat-label">Avg Rating</div>
+        <div class="kove-stat-value"><%= metrics.averageRating || 'New' %></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="row g-4 mb-5">
+    <div class="col-lg-7">
+      <div class="kove-surface p-4 h-100">
+        <h2 class="h5 fw-bold mb-3">Monthly Revenue Trend</h2>
+        <div style="height: 280px;">
+          <canvas id="revenueTrendChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="kove-surface p-4 h-100">
+        <h2 class="h5 fw-bold mb-3">Booking Volume Trend</h2>
+        <div style="height: 280px;">
+          <canvas id="bookingTrendChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" id="hostAnalyticsInitialData"><%- JSON.stringify(monthlySeries) %></script>
+
+  <!-- Popular Properties & Recent Activity -->
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="kove-surface p-4 h-100">
+        <h2 class="h5 fw-bold mb-3">Top Performing Properties</h2>
+        <% if (popularProperties.length > 0) { %>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 small">
+              <thead>
+                <tr class="text-kove-muted">
+                  <th>Property</th>
+                  <th>Bookings</th>
+                  <th>Nights</th>
+                  <th class="text-end">Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% popularProperties.forEach((p) => { %>
+                  <tr>
+                    <td>
+                      <a href="/listings/<%= p.listingId %>" class="fw-semibold"><%= p.title %></a>
+                      <div class="text-kove-muted" style="font-size: 0.75rem;"><%= p.city %></div>
+                    </td>
+                    <td><%= p.bookings %></td>
+                    <td><%= p.nights %></td>
+                    <td class="text-end fw-bold">$<%= p.revenue.toLocaleString() %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="small text-kove-muted mb-0">No active revenue data in this range.</p>
+        <% } %>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="kove-surface p-4 h-100">
+        <h2 class="h5 fw-bold mb-3">Recent Reservation Activity</h2>
+        <% if (recentReservations.length > 0) { %>
+          <div class="list-group list-group-flush small">
+            <% recentReservations.forEach((r) => { %>
+              <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="fw-semibold"><%= r.confirmationCode %></span> · <%= r.guest ? r.guest.fullName : 'Guest' %>
+                  <div class="text-kove-muted" style="font-size: 0.75rem;"><%= r.listing ? r.listing.title : '' %></div>
+                </div>
+                <div class="text-end">
+                  <span class="kove-status-badge kove-status-<%= r.status %> text-capitalize"><%= r.status %></span>
+                  <div class="fw-semibold mt-1">$<%= r.totalAmount.toLocaleString() %></div>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="small text-kove-muted mb-0">No reservations found.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+

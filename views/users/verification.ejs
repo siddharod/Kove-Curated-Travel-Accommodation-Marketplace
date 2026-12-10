@@ -1,0 +1,73 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5" style="max-width: 720px;">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1">Host Verification</h1>
+      <p class="text-kove-secondary mb-0">Earn the Kove Verified Host badge by submitting identity or deed documentation.</p>
+    </div>
+    <a href="/dashboard/host" class="btn btn-kove-outline btn-sm">Host Dashboard</a>
+  </div>
+
+  <div class="kove-surface p-4 p-md-5">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-4 mb-4 border-bottom border-kove">
+      <div>
+        <div class="small text-kove-muted">Current verification status</div>
+        <div class="h5 fw-bold text-capitalize mb-0"><%= verification.status || 'unverified' %></div>
+      </div>
+      <span class="kove-status-badge kove-status-<%= verification.status === 'approved' ? 'approved' : verification.status === 'rejected' ? 'rejected' : 'pending' %> text-capitalize">
+        <%= verification.status || 'unverified' %>
+      </span>
+    </div>
+
+    <% if (verification.status === 'approved') { %>
+      <div class="alert alert-success mb-0">
+        <i class="bi bi-patch-check-fill me-2"></i>
+        Your host identity has been approved! All of your listings display the <strong>Verified Host</strong> badge.
+      </div>
+    <% } else { %>
+      <% if (verification.status === 'rejected' && verification.rejectionReason) { %>
+        <div class="alert alert-danger mb-4">
+          <strong>Previous submission rejected:</strong> <%= verification.rejectionReason %>
+          <div class="small mt-1">Please upload a clearer or updated document below to resubmit.</div>
+        </div>
+      <% } else if (verification.status === 'pending') { %>
+        <div class="alert alert-info mb-4">
+          Your verification document was submitted on <%= formatDateDisplay(verification.submittedAt) %> and is currently under administrator review.
+        </div>
+      <% } %>
+
+      <form
+        action="/verification?_csrf=<%= csrfToken %>"
+        method="POST"
+        enctype="multipart/form-data"
+        class="needs-validation"
+        novalidate
+      >
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+        <div class="mb-3">
+          <label for="docType" class="form-label">Document type</label>
+          <select id="docType" name="documentType" class="form-select" required>
+            <option value="passport">Passport</option>
+            <option value="national_id">National ID Card</option>
+            <option value="drivers_license">Driver's License</option>
+            <option value="property_deed">Property Ownership Deed</option>
+          </select>
+        </div>
+
+        <div class="mb-4">
+          <label for="docFile" class="form-label">Document file (JPG, PNG, WebP, or PDF, max 5MB)</label>
+          <input id="docFile" name="document" type="file" class="form-control" required accept="image/jpeg,image/png,image/webp,application/pdf" />
+          <div class="form-text">
+            Stored with authenticated Cloudinary privacy settings and visible exclusively to Kove administrators during review.
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-kove" data-loading-text="Uploading securely...">
+          <%= verification.status === 'rejected' ? 'Resubmit Verification' : 'Submit Verification Document' %>
+        </button>
+      </form>
+    <% } %>
+  </div>
+</div>
+

@@ -1,5 +1,7 @@
 <% layout('layouts/boilerplate') %>
-<div class="container py-5" style="max-width: 820px;">
+<% const bd = booking.priceBreakdown || {}; %>
+<% const policy = CANCELLATION_POLICIES[booking.cancellationPolicySnapshot || 'moderate'] || CANCELLATION_POLICIES.moderate; %>
+<div class="container py-5" style="max-width: 860px;">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>
       <span class="kove-status-badge kove-status-<%= booking.status %> text-capitalize mb-2">
@@ -7,9 +9,18 @@
       </span>
       <h1 class="h2 fw-bold mb-0">Reservation <%= booking.confirmationCode %></h1>
     </div>
-    <a href="<%= isHost ? '/dashboard/host' : '/dashboard/guest' %>" class="btn btn-kove-outline btn-sm">
-      <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
-    </a>
+    <div class="d-flex gap-2">
+      <form action="/messages/start" method="POST">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <input type="hidden" name="bookingId" value="<%= booking._id %>" />
+        <button type="submit" class="btn btn-kove-outline btn-sm">
+          <i class="bi bi-chat-dots me-1"></i> Message <%= isHost ? 'Guest' : 'Host' %>
+        </button>
+      </form>
+      <a href="<%= isHost ? '/dashboard/host' : '/dashboard/guest' %>" class="btn btn-kove-outline btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Dashboard
+      </a>
+    </div>
   </div>
 
   <div class="kove-surface overflow-hidden">
@@ -17,7 +28,7 @@
       <div class="col-md-5 bg-kove-subtle">
         <% const coverImg = booking.listing && booking.listing.images && booking.listing.images[0] ? booking.listing.images[0].url : ''; %>
         <% if (coverImg) { %>
-          <img src="<%= coverImg %>" alt="<%= booking.listing.title %>" class="w-100 h-100" style="object-fit: cover; min-height: 240px;" />
+          <img src="<%= coverImg %>" alt="<%= booking.listing.title %>" class="w-100 h-100" style="object-fit: cover; min-height: 260px;" />
         <% } %>
       </div>
       <div class="col-md-7 p-4">
@@ -25,9 +36,7 @@
           <%= booking.listing.city %>, <%= booking.listing.country %>
         </div>
         <h2 class="h4 fw-bold mb-3">
-          <a href="/listings/<%= booking.listing._id %>" class="text-decoration-underline-hover">
-            <%= booking.listing.title %>
-          </a>
+          <a href="/listings/<%= booking.listing._id %>"><%= booking.listing.title %></a>
         </h2>
 
         <div class="row g-3 mb-3">
@@ -44,8 +53,8 @@
             <div class="fw-semibold"><%= booking.guestsCount %> guest(s)</div>
           </div>
           <div class="col-6">
-            <div class="small text-kove-muted">Duration</div>
-            <div class="fw-semibold"><%= booking.nights %> night(s)</div>
+            <div class="small text-kove-muted">Cancellation Policy</div>
+            <div class="fw-semibold"><%= policy.label %></div>
           </div>
         </div>
 
@@ -61,48 +70,83 @@
           </div>
         <% } %>
 
-        <div class="border-top pt-3 small">
+        <div class="border-top border-kove pt-3 small">
           <div class="d-flex justify-content-between mb-1">
-            <span>$<%= booking.pricePerNight.toLocaleString() %> × <%= booking.nights %> nights</span>
-            <span>$<%= (booking.pricePerNight * booking.nights).toLocaleString() %></span>
+            <span>$<%= booking.pricePerNight.toLocaleString() %> × <%= booking.nights %> night(s)</span>
+            <span>$<%= (bd.baseTotal || booking.pricePerNight * booking.nights).toLocaleString() %></span>
           </div>
-          <div class="d-flex justify-content-between mb-2">
+          <% if (bd.seasonalAdjustment) { %>
+            <div class="d-flex justify-content-between mb-1">
+              <span>Seasonal / special date adjustment</span>
+              <span><%= bd.seasonalAdjustment >= 0 ? '+' : '-' %>$<%= Math.abs(bd.seasonalAdjustment).toLocaleString() %></span>
+            </div>
+          <% } %>
+          <% if (bd.weekendCharges) { %>
+            <div class="d-flex justify-content-between mb-1">
+              <span>Weekend charges</span>
+              <span>+$<%= bd.weekendCharges.toLocaleString() %></span>
+            </div>
+          <% } %>
+          <div class="d-flex justify-content-between mb-1">
             <span>Kove service fee</span>
-            <span>$<%= booking.serviceFee.toLocaleString() %></span>
+            <span>$<%= (bd.serviceFee ?? booking.serviceFee).toLocaleString() %></span>
           </div>
-          <div class="d-flex justify-content-between fw-bold fs-6 border-top pt-2">
-            <span>Total</span>
+          <% if (bd.taxes) { %>
+            <div class="d-flex justify-content-between mb-1">
+              <span>Occupancy taxes</span>
+              <span>$<%= bd.taxes.toLocaleString() %></span>
+            </div>
+          <% } %>
+          <% if (bd.promoDiscount) { %>
+            <div class="d-flex justify-content-between mb-1 text-success fw-semibold">
+              <span>Promo (<%= bd.promoCode %>)</span>
+              <span>-$<%= bd.promoDiscount.toLocaleString() %></span>
+            </div>
+          <% } %>
+          <div class="d-flex justify-content-between fw-bold fs-6 border-top border-kove pt-2 mt-2">
+            <span>Total (USD)</span>
             <span>$<%= booking.totalAmount.toLocaleString() %></span>
           </div>
         </div>
 
-        <div class="border-top mt-3 pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <div class="small text-kove-secondary">
-            <% if (isHost) { %>
-              Guest: <strong><%= booking.guest.fullName %></strong> (<%= booking.guest.email %>)
-            <% } else { %>
-              Hosted by <strong><%= booking.host.fullName %></strong>
+        <% if (booking.status === 'cancelled' && booking.refundCalculation) { %>
+          <div class="mt-3 p-3 rounded-3 bg-kove-subtle small border border-kove">
+            <div class="fw-bold mb-1">Cancellation &amp; Refund Eligibility</div>
+            <div>Cancelled by: <strong class="text-capitalize"><%= booking.cancelledBy %></strong></div>
+            <% if (booking.cancellationReason) { %>
+              <div>Reason: <%= booking.cancellationReason %></div>
             <% } %>
+            <div>
+              Calculated Refund Eligibility: <strong><%= booking.refundCalculation.refundPercent %>% ($<%= booking.refundCalculation.eligibleAmount %> USD)</strong>
+            </div>
+            <div class="text-kove-muted mt-1" style="font-size: 0.76rem;">
+              Status: <%= booking.refundCalculation.executionStatus === 'calculated_pending_gateway'
+                ? 'Calculated eligibility only — external payment gateway execution is not enabled in this environment.'
+                : 'No refund eligible under policy window.' %>
+            </div>
           </div>
-
-          <% if (booking.status === 'confirmed' && new Date(booking.checkOut) > new Date()) { %>
-            <form action="/bookings/<%= booking._id %>/cancel" method="POST">
+        <% } else if (booking.status === 'confirmed' && new Date(booking.checkOut) > new Date()) { %>
+          <div class="mt-3 pt-3 border-top border-kove">
+            <div class="small text-kove-muted mb-2">
+              If cancelled now: <strong><%= refundPreview.refundPercent %>% ($<%= refundPreview.eligibleAmount %> USD)</strong> eligible under <%= policy.label %> policy.
+            </div>
+            <form action="/bookings/<%= booking._id %>/cancel" method="POST" class="d-flex flex-column gap-2">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+              <input type="text" name="cancellationReason" class="form-control form-control-sm" maxlength="500" placeholder="Reason for cancellation (optional)" />
               <button
                 type="submit"
-                class="btn btn-sm btn-outline-danger"
+                class="btn btn-sm btn-outline-danger align-self-start"
                 data-confirm-title="Cancel Reservation"
-                data-confirm-message="Are you sure you want to cancel reservation <%= booking.confirmationCode %>? These dates will be released immediately."
+                data-confirm-message="Cancel reservation <%= booking.confirmationCode %>? Eligible refund: <%= refundPreview.refundPercent %>% ($<%= refundPreview.eligibleAmount %> USD)."
                 data-confirm-action="Cancel Reservation"
                 data-confirm-btn-class="btn-danger"
               >
                 Cancel Reservation
               </button>
             </form>
-          <% } %>
-        </div>
+          </div>
+        <% } %>
       </div>
     </div>
   </div>
 </div>
-

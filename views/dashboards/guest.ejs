@@ -3,12 +3,14 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
       <h1 class="h2 fw-bold mb-1">Welcome back, <%= currentUser.fullName.split(' ')[0] %></h1>
-      <p class="text-kove-secondary mb-0">Manage your trips, saved residences, reviews, and account settings.</p>
+      <p class="text-kove-secondary mb-0">Manage your trips, saved residences, messages, and recommendations.</p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/messages" class="btn btn-kove-outline btn-sm"><i class="bi bi-chat-dots me-1"></i> Messages</a>
+      <a href="/support" class="btn btn-kove-outline btn-sm"><i class="bi bi-life-preserver me-1"></i> Support</a>
       <a href="/profile" class="btn btn-kove-outline btn-sm"><i class="bi bi-person-gear me-1"></i> Account Settings</a>
       <% if (currentUser.isHost()) { %>
-        <a href="/dashboard/host" class="btn btn-kove-pine btn-sm"><i class="bi bi-houses me-1"></i> Switch to Host Dashboard</a>
+        <a href="/dashboard/host" class="btn btn-kove-pine btn-sm"><i class="bi bi-houses me-1"></i> Host Dashboard</a>
       <% } else { %>
         <a href="/become-host" class="btn btn-kove btn-sm">Become a Host</a>
       <% } %>
@@ -69,7 +71,7 @@
                   <%= formatDateDisplay(b.checkIn) %> → <%= formatDateDisplay(b.checkOut) %> · $<%= b.totalAmount.toLocaleString() %>
                 </div>
                 <div class="d-flex gap-2">
-                  <a href="/bookings/<%= b._id %>" class="btn btn-sm btn-kove-outline">Details</a>
+                  <a href="/bookings/<%= b.id || b._id %>" class="btn btn-sm btn-kove-outline">Details</a>
                   <form action="/bookings/<%= b._id %>/cancel" method="POST">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
                     <button
@@ -139,7 +141,7 @@
                     <%= formatDateDisplay(b.checkIn) %> – <%= formatDateDisplay(b.checkOut) %> · <%= b.confirmationCode %>
                   </div>
                 </div>
-                <span class="kove-status-badge kove-status-cancelled">Cancelled</span>
+                <a href="/bookings/<%= b._id %>" class="kove-status-badge kove-status-cancelled">Cancelled</a>
               </div>
             <% }) %>
           </div>
@@ -149,6 +151,40 @@
       </div>
     </div>
   </div>
+
+  <!-- Recently Viewed -->
+  <% if (recentlyViewed && recentlyViewed.length > 0) { %>
+    <section class="mb-5">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold mb-0">Recently Viewed Properties</h2>
+        <form action="/dashboard/recently-viewed/clear" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button type="submit" class="btn btn-sm btn-kove-outline">Clear History</button>
+        </form>
+      </div>
+      <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+        <% recentlyViewed.forEach((listing) => { %>
+          <div class="col">
+            <%- include('../includes/listingCard', { listing }) %>
+          </div>
+        <% }) %>
+      </div>
+    </section>
+  <% } %>
+
+  <!-- Recommended for You -->
+  <% if (recommendedListings && recommendedListings.length > 0) { %>
+    <section class="mb-5">
+      <h2 class="h5 fw-bold mb-3">Recommended for You</h2>
+      <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+        <% recommendedListings.forEach((listing) => { %>
+          <div class="col">
+            <%- include('../includes/listingCard', { listing }) %>
+          </div>
+        <% }) %>
+      </div>
+    </section>
+  <% } %>
 
   <!-- Wishlist Preview & Submitted Reviews -->
   <div class="row g-4">
@@ -178,7 +214,7 @@
         <% if (userReviews.length > 0) { %>
           <div class="d-flex flex-column gap-3">
             <% userReviews.forEach((rev) => { %>
-              <div class="border-bottom pb-3">
+              <div class="border-bottom border-kove pb-3">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <a href="/listings/<%= rev.listing._id %>#reviews" class="fw-semibold small"><%= rev.listing.title %></a>
                   <span class="small fw-bold"><i class="bi bi-star-fill text-warning me-1"></i><%= rev.rating %></span>
@@ -194,4 +230,3 @@
     </div>
   </div>
 </div>
-

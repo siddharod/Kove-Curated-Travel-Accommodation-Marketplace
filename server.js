@@ -1,19 +1,23 @@
+const http = require('http');
 const config = require('./config/env');
 const { connectDB, disconnectDB } = require('./config/db');
 const { createApp } = require('./app');
+const { configureSocket } = require('./config/socket');
 
 async function startServer() {
   try {
     await connectDB(config.mongodbUri);
     const app = createApp({ mongodbUri: config.mongodbUri });
+    const httpServer = http.createServer(app);
+    configureSocket(httpServer, app.sessionMiddleware);
 
-    const server = app.listen(config.port, () => {
+    httpServer.listen(config.port, () => {
       console.log(`Kove marketplace running in ${config.nodeEnv} mode at ${config.appUrl}`);
     });
 
     const shutdown = async (signal) => {
       console.log(`${signal} received. Shutting down gracefully...`);
-      server.close(async () => {
+      httpServer.close(async () => {
         await disconnectDB();
         process.exit(0);
       });
@@ -28,4 +32,3 @@ async function startServer() {
 }
 
 startServer();
-

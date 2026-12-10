@@ -2,11 +2,13 @@ const express = require('express');
 const authController = require('../controllers/authController');
 const { requireAuth, requireGuestOnly } = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimiter');
-const { uploadAvatarImage } = require('../middleware/upload');
+const { uploadAvatarImage, uploadVerificationDocument } = require('../middleware/upload');
 const { verifyCsrfToken } = require('../middleware/csrf');
 const {
   registerSchema,
   loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   profileUpdateSchema,
   validateBody,
 } = require('../middleware/validate');
@@ -21,6 +23,29 @@ router.post(
   verifyCsrfToken,
   validateBody(registerSchema, '/register'),
   authController.register
+);
+
+router.get('/verify-email/:token', authController.verifyEmail);
+router.post('/resend-verification', requireAuth, verifyCsrfToken, authController.resendVerification);
+
+router.get('/forgot-password', requireGuestOnly, authController.renderForgotPassword);
+router.post(
+  '/forgot-password',
+  requireGuestOnly,
+  authLimiter,
+  verifyCsrfToken,
+  validateBody(forgotPasswordSchema, '/forgot-password'),
+  authController.forgotPassword
+);
+
+router.get('/reset-password/:token', requireGuestOnly, authController.renderResetPassword);
+router.post(
+  '/reset-password/:token',
+  requireGuestOnly,
+  authLimiter,
+  verifyCsrfToken,
+  validateBody(resetPasswordSchema, (req) => `/reset-password/${req.params.token}`),
+  authController.resetPassword
 );
 
 router.get('/login', requireGuestOnly, authController.renderLogin);
@@ -48,5 +73,16 @@ router.put(
 router.get('/become-host', authController.renderBecomeHost);
 router.post('/become-host', requireAuth, verifyCsrfToken, authController.activateHostRole);
 
-module.exports = router;
+router.get('/verification', requireAuth, authController.renderHostVerification);
+router.post(
+  '/verification',
+  requireAuth,
+  uploadVerificationDocument,
+  verifyCsrfToken,
+  authController.submitHostVerification
+);
 
+router.post('/preferences/theme', verifyCsrfToken, authController.updateThemePreference);
+router.post('/preferences/currency', verifyCsrfToken, authController.updateCurrencyPreference);
+
+module.exports = router;

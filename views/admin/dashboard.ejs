@@ -1,0 +1,239 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="badge rounded-pill text-bg-dark mb-2">Platform Governance</span>
+      <h1 class="h2 fw-bold mb-0">Kove Admin Console</h1>
+    </div>
+    <a href="/listings" class="btn btn-sm btn-kove-outline">View Public Marketplace</a>
+  </div>
+
+  <!-- Platform KPI Cards -->
+  <div class="row row-cols-2 row-cols-md-4 row-cols-lg-6 g-3 mb-5">
+    <div class="col"><div class="kove-stat-card"><div class="kove-stat-label">Users</div><div class="kove-stat-value"><%= stats.totalUsers %></div><div class="small text-kove-muted"><%= stats.totalHosts %> hosts · <%= stats.totalGuests %> guests</div></div></div>
+    <div class="col"><div class="kove-stat-card"><div class="kove-stat-label">Listings</div><div class="kove-stat-value"><%= stats.totalListings %></div></div></div>
+    <div class="col"><div class="kove-stat-card"><div class="kove-stat-label">Bookings</div><div class="kove-stat-value"><%= stats.totalBookings %></div></div></div>
+    <div class="col"><div class="kove-stat-card"><div class="kove-stat-label">Gross Revenue</div><div class="kove-stat-value">$<%= stats.platformRevenue.toLocaleString() %></div></div></div>
+    <div class="col"><div class="kove-stat-card"><div class="kove-stat-label">Pending Verify</div><div class="kove-stat-value"><%= stats.pendingVerificationsCount %></div></div></div>
+    <div class="col"><div class="kove-stat-card"><div class="kove-stat-label">Open Reports / Tickets</div><div class="kove-stat-value"><%= stats.openReportsCount %> / <%= stats.openTicketsCount %></div></div></div>
+  </div>
+
+  <!-- 1. Host Verification Queue -->
+  <section id="verifications" class="mb-5">
+    <h2 class="h4 fw-bold mb-3">Host Verification Queue</h2>
+    <div class="kove-surface p-4">
+      <% if (pendingVerifications.length > 0) { %>
+        <div class="row g-3">
+          <% pendingVerifications.forEach((u) => { %>
+            <div class="col-md-6">
+              <div class="border border-kove rounded-3 p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div>
+                    <div class="fw-bold small"><%= u.fullName %></div>
+                    <div class="text-kove-muted small"><%= u.email %> · <%= u.hostVerification.documentType %></div>
+                  </div>
+                  <a href="/admin/verifications/<%= u._id %>/document" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-kove-outline">Inspect Document</a>
+                </div>
+                <form action="/admin/verifications/<%= u._id %>" method="POST" class="d-flex flex-column gap-2 mt-3">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <input type="text" name="rejectionReason" class="form-control form-control-sm" placeholder="Rejection reason (required if rejecting)" />
+                  <div class="d-flex gap-2">
+                    <button type="submit" name="decision" value="approved" class="btn btn-sm btn-success">Approve</button>
+                    <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-outline-danger">Reject</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <p class="small text-kove-muted mb-0">No pending host verification requests.</p>
+      <% } %>
+    </div>
+  </section>
+
+  <!-- 2. Promo Codes -->
+  <section id="promos" class="mb-5">
+    <h2 class="h4 fw-bold mb-3">Promo Codes &amp; Campaigns</h2>
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <form action="/admin/promos" method="POST" class="kove-surface p-4 needs-validation" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <h3 class="h6 fw-bold mb-3">Create Promo Code</h3>
+          <div class="mb-2"><label class="form-label small">Code</label><input name="code" type="text" class="form-control form-control-sm text-uppercase" required minlength="3" placeholder="SUMMER15" /></div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small">Type</label>
+              <select name="discountType" class="form-select form-select-sm"><option value="percentage">Percentage %</option><option value="fixed">Fixed $</option></select>
+            </div>
+            <div class="col-6"><label class="form-label small">Value</label><input name="discountValue" type="number" min="1" class="form-control form-control-sm" required /></div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><label class="form-label small">Min booking $</label><input name="minBookingAmount" type="number" min="0" value="0" class="form-control form-control-sm" /></div>
+            <div class="col-6"><label class="form-label small">Max discount $</label><input name="maxDiscount" type="number" min="0" class="form-control form-control-sm" placeholder="Optional" /></div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6"><label class="form-label small">Expires at</label><input name="expiresAt" type="date" class="form-control form-control-sm" required /></div>
+            <div class="col-3"><label class="form-label small">Total cap</label><input name="usageLimit" type="number" min="1" value="100" class="form-control form-control-sm" /></div>
+            <div class="col-3"><label class="form-label small">Per user</label><input name="perUserLimit" type="number" min="1" value="1" class="form-control form-control-sm" /></div>
+          </div>
+          <button type="submit" class="btn btn-kove btn-sm w-100">Create Promo Code</button>
+        </form>
+      </div>
+      <div class="col-lg-8">
+        <div class="kove-surface overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 small">
+              <thead class="bg-kove-subtle text-kove-muted">
+                <tr><th class="ps-3 py-2">Code</th><th>Discount</th><th>Used</th><th>Expires</th><th>Status</th><th class="pe-3 text-end">Actions</th></tr>
+              </thead>
+              <tbody>
+                <% promoCodes.forEach((p) => { %>
+                  <tr>
+                    <td class="ps-3 fw-bold"><%= p.code %></td>
+                    <td><%= p.discountType === 'percentage' ? `${p.discountValue}%` : `$${p.discountValue}` %></td>
+                    <td><%= p.usedCount %> / <%= p.usageLimit %></td>
+                    <td><%= formatDateDisplay(p.expiresAt) %></td>
+                    <td><span class="kove-status-badge <%= p.isActive ? 'kove-status-approved' : 'kove-status-rejected' %>"><%= p.isActive ? 'Active' : 'Paused' %></span></td>
+                    <td class="pe-3 text-end">
+                      <div class="d-inline-flex gap-1">
+                        <form action="/admin/promos/<%= p._id %>/toggle" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><button type="submit" class="btn btn-sm btn-kove-outline"><%= p.isActive ? 'Pause' : 'Enable' %></button></form>
+                        <form action="/admin/promos/<%= p._id %>?_method=DELETE" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+                      </div>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Property Reports & Support Tickets -->
+  <div class="row g-4 mb-5">
+    <section id="reports" class="col-lg-6">
+      <h2 class="h4 fw-bold mb-3">Property Safety Reports</h2>
+      <div class="kove-surface p-4">
+        <% if (reports.length > 0) { %>
+          <div class="d-flex flex-column gap-3">
+            <% reports.forEach((rep) => { %>
+              <div class="border border-kove rounded-3 p-3 small">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <strong><%= rep.listing ? rep.listing.title : 'Listing' %></strong>
+                  <span class="kove-status-badge kove-status-<%= rep.status %> text-capitalize"><%= rep.status %></span>
+                </div>
+                <div class="text-kove-muted mb-2"><%= REPORT_REASONS[rep.reason] || rep.reason %> · By <%= rep.reporter ? rep.reporter.fullName : 'User' %></div>
+                <p class="mb-2"><%= rep.description %></p>
+                <form action="/admin/reports/<%= rep._id %>" method="POST" class="d-flex flex-wrap gap-2">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <input type="text" name="resolutionNotes" class="form-control form-control-sm" value="<%= rep.resolutionNotes || '' %>" placeholder="Resolution notes..." />
+                  <select name="status" class="form-select form-select-sm" style="width: auto;">
+                    <option value="reviewing" <%= rep.status === 'reviewing' ? 'selected' : '' %>>Reviewing</option>
+                    <option value="resolved" <%= rep.status === 'resolved' ? 'selected' : '' %>>Resolved</option>
+                    <option value="dismissed" <%= rep.status === 'dismissed' ? 'selected' : '' %>>Dismissed</option>
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-kove">Save</button>
+                </form>
+              </div>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="small text-kove-muted mb-0">No property reports submitted.</p>
+        <% } %>
+      </div>
+    </section>
+
+    <section id="support" class="col-lg-6">
+      <h2 class="h4 fw-bold mb-3">Support Tickets</h2>
+      <div class="kove-surface p-4">
+        <% if (tickets.length > 0) { %>
+          <div class="d-flex flex-column gap-3">
+            <% tickets.forEach((t) => { %>
+              <div class="border border-kove rounded-3 p-3 small">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <a href="/support/<%= t._id %>" class="fw-bold"><%= t.subject %></a>
+                  <span class="kove-status-badge kove-status-<%= t.status %> text-capitalize"><%= t.status.replace('_', ' ') %></span>
+                </div>
+                <div class="text-kove-muted mb-2"><%= t.user ? t.user.email : '' %> · <%= SUPPORT_CATEGORIES[t.category] %></div>
+                <form action="/admin/support/<%= t._id %>" method="POST" class="d-flex flex-column gap-2">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <textarea name="adminResponse" rows="2" class="form-control form-control-sm" placeholder="Write response..."><%= t.adminResponse || '' %></textarea>
+                  <div class="d-flex gap-2">
+                    <select name="status" class="form-select form-select-sm" style="width: auto;">
+                      <option value="in_progress" <%= t.status === 'in_progress' ? 'selected' : '' %>>In Progress</option>
+                      <option value="resolved" <%= t.status === 'resolved' ? 'selected' : '' %>>Resolved</option>
+                      <option value="closed" <%= t.status === 'closed' ? 'selected' : '' %>>Closed</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-kove">Respond</button>
+                  </div>
+                </form>
+              </div>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="small text-kove-muted mb-0">No support tickets.</p>
+        <% } %>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. User Management & Listing Moderation -->
+  <div class="row g-4">
+    <section id="users" class="col-lg-6">
+      <h2 class="h4 fw-bold mb-3">User Management</h2>
+      <div class="kove-surface overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 small">
+            <thead class="bg-kove-subtle text-kove-muted"><tr><th class="ps-3 py-2">User</th><th>Roles</th><th>Status</th><th class="pe-3 text-end">Action</th></tr></thead>
+            <tbody>
+              <% users.forEach((u) => { %>
+                <tr>
+                  <td class="ps-3"><div class="fw-semibold"><%= u.fullName %></div><div class="text-kove-muted" style="font-size: 0.74rem;"><%= u.email %></div></td>
+                  <td><%= u.roles.join(', ') %></td>
+                  <td><span class="kove-status-badge <%= u.isSuspended ? 'kove-status-rejected' : 'kove-status-approved' %>"><%= u.isSuspended ? 'Suspended' : 'Active' %></span></td>
+                  <td class="pe-3 text-end">
+                    <% if (String(u._id) !== String(currentUser._id)) { %>
+                      <form action="/admin/users/<%= u._id %>/suspend" method="POST">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                        <button type="submit" class="btn btn-sm btn-kove-outline"><%= u.isSuspended ? 'Reinstate' : 'Suspend' %></button>
+                      </form>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="listings" class="col-lg-6">
+      <h2 class="h4 fw-bold mb-3">Listing Moderation</h2>
+      <div class="kove-surface overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 small">
+            <thead class="bg-kove-subtle text-kove-muted"><tr><th class="ps-3 py-2">Listing</th><th>Host</th><th>Status</th><th class="pe-3 text-end">Action</th></tr></thead>
+            <tbody>
+              <% listings.forEach((l) => { %>
+                <tr>
+                  <td class="ps-3"><a href="/listings/<%= l._id %>" class="fw-semibold"><%= l.title %></a><div class="text-kove-muted" style="font-size: 0.74rem;"><%= l.city %>, <%= l.country %></div></td>
+                  <td><%= l.host ? l.host.fullName : 'Host' %></td>
+                  <td><span class="kove-status-badge <%= l.isActive ? 'kove-status-approved' : 'kove-status-rejected' %>"><%= l.isActive ? 'Active' : 'Paused' %></span></td>
+                  <td class="pe-3 text-end">
+                    <form action="/admin/listings/<%= l._id %>/toggle" method="POST">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <button type="submit" class="btn btn-sm btn-kove-outline"><%= l.isActive ? 'Pause' : 'Activate' %></button>
+                    </form>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+

@@ -1,0 +1,171 @@
+<% layout('layouts/boilerplate') %>
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <a href="/dashboard/host" class="small text-kove-secondary"><i class="bi bi-arrow-left me-1"></i> Back to Host Dashboard</a>
+      <h1 class="h2 fw-bold mt-1 mb-0">Availability Calendar &amp; Dynamic Pricing</h1>
+    </div>
+
+    <form action="/dashboard/host/calendar" method="GET" class="d-flex align-items-center gap-2">
+      <label for="calListingSelect" class="form-label mb-0 small">Property:</label>
+      <select id="calListingSelect" name="listingId" class="form-select form-select-sm" style="min-width: 240px;">
+        <% hostListings.forEach((item) => { %>
+          <option value="<%= item._id %>" <%= String(item._id) === String(selectedListing._id) ? 'selected' : '' %>>
+            <%= item.title %> (<%= item.city %>)
+          </option>
+        <% }) %>
+      </select>
+      <button type="submit" class="btn btn-sm btn-kove-outline">Switch</button>
+    </form>
+  </div>
+
+  <div class="row g-4">
+    <!-- Interactive Calendar -->
+    <div class="col-lg-8">
+      <div class="kove-surface p-4" id="hostAvailabilityCalendar" data-listing-id="<%= selectedListing._id %>">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="d-flex align-items-center gap-2">
+            <button id="calPrevMonth" type="button" class="btn btn-sm btn-kove-outline" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
+            <h2 id="calMonthLabel" class="h5 fw-bold mb-0 px-2">Month</h2>
+            <button id="calNextMonth" type="button" class="btn btn-sm btn-kove-outline" aria-label="Next month"><i class="bi bi-chevron-right"></i></button>
+          </div>
+          <div class="d-flex gap-3 small">
+            <span><span class="kove-status-badge kove-status-completed">Booked</span></span>
+            <span><span class="kove-status-badge kove-status-rejected">Blocked</span></span>
+            <span class="text-kove-muted">Click two dates to select range</span>
+          </div>
+        </div>
+
+        <div class="kove-calendar-grid mb-2">
+          <div class="kove-cal-weekday">Sun</div>
+          <div class="kove-cal-weekday">Mon</div>
+          <div class="kove-cal-weekday">Tue</div>
+          <div class="kove-cal-weekday">Wed</div>
+          <div class="kove-cal-weekday">Thu</div>
+          <div class="kove-cal-weekday">Fri</div>
+          <div class="kove-cal-weekday">Sat</div>
+        </div>
+        <div id="calDaysGrid" class="kove-calendar-grid"></div>
+      </div>
+
+      <!-- Upcoming Bookings & Blocked Summary -->
+      <div class="kove-surface p-4 mt-4">
+        <h3 class="h5 fw-bold mb-3">Confirmed Bookings on This Property</h3>
+        <% if (bookings.length > 0) { %>
+          <div class="list-group list-group-flush small">
+            <% bookings.forEach((b) => { %>
+              <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="fw-bold"><%= b.confirmationCode %></span> · <%= b.guest ? b.guest.fullName : 'Guest' %>
+                  <div class="text-kove-muted"><%= formatDateDisplay(b.checkIn) %> &rarr; <%= formatDateDisplay(b.checkOut) %> (<%= b.guestsCount %> guests)</div>
+                </div>
+                <a href="/bookings/<%= b._id %>" class="btn btn-sm btn-kove-outline">Receipt</a>
+              </div>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="small text-kove-muted mb-0">No active reservations for this property.</p>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Side Controls: Block, Unblock, Pricing Rules -->
+    <div class="col-lg-4 d-flex flex-column gap-4">
+      <div class="kove-surface p-4">
+        <h3 class="h6 fw-bold mb-3">Block Maintenance / Personal Dates</h3>
+        <form action="/listings/<%= selectedListing._id %>/calendar/block" method="POST" class="needs-validation" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label for="blockStartDate" class="form-label small">Start date</label>
+              <input id="blockStartDate" name="startDate" type="date" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-6">
+              <label for="blockEndDate" class="form-label small">End date</label>
+              <input id="blockEndDate" name="endDate" type="date" class="form-control form-control-sm" required />
+            </div>
+          </div>
+          <div class="mb-2">
+            <label for="blockReason" class="form-label small">Reason</label>
+            <select id="blockReason" name="reason" class="form-select form-select-sm">
+              <option value="maintenance">Maintenance</option>
+              <option value="owner_use">Owner personal stay</option>
+              <option value="seasonal_hold">Seasonal hold</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label for="blockNote" class="form-label small">Internal note (optional)</label>
+            <input id="blockNote" name="note" type="text" class="form-control form-control-sm" maxlength="200" placeholder="Deep cleaning or inspection" />
+          </div>
+          <button type="submit" class="btn btn-kove btn-sm w-100">Block Selected Dates</button>
+        </form>
+      </div>
+
+      <div class="kove-surface p-4">
+        <h3 class="h6 fw-bold mb-3">Unblock Maintenance Dates</h3>
+        <form action="/listings/<%= selectedListing._id %>/calendar/unblock" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label for="unblockStartDate" class="form-label small">Start date</label>
+              <input id="unblockStartDate" name="startDate" type="date" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-6">
+              <label for="unblockEndDate" class="form-label small">End date</label>
+              <input id="unblockEndDate" name="endDate" type="date" class="form-control form-control-sm" required />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-kove-outline btn-sm w-100">Unblock Dates</button>
+        </form>
+      </div>
+
+      <div class="kove-surface p-4">
+        <h3 class="h6 fw-bold mb-3">Dynamic Pricing &amp; Stay Rules</h3>
+        <form action="/listings/<%= selectedListing._id %>/pricing-rules" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small">Weekend surcharge %</label>
+              <input name="weekendSurchargePercent" type="number" min="0" max="100" value="<%= selectedListing.weekendSurchargePercent || 0 %>" class="form-control form-control-sm" />
+            </div>
+            <div class="col-6">
+              <label class="form-label small">Cancellation</label>
+              <select name="cancellationPolicy" class="form-select form-select-sm">
+                <option value="flexible" <%= selectedListing.cancellationPolicy === 'flexible' ? 'selected' : '' %>>Flexible</option>
+                <option value="moderate" <%= (selectedListing.cancellationPolicy || 'moderate') === 'moderate' ? 'selected' : '' %>>Moderate</option>
+                <option value="strict" <%= selectedListing.cancellationPolicy === 'strict' ? 'selected' : '' %>>Strict</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small">Min nights</label>
+              <input name="minNights" type="number" min="1" max="30" value="<%= selectedListing.minNights || 1 %>" class="form-control form-control-sm" />
+            </div>
+            <div class="col-6">
+              <label class="form-label small">Max nights</label>
+              <input name="maxNights" type="number" min="1" max="180" value="<%= selectedListing.maxNights || 60 %>" class="form-control form-control-sm" />
+            </div>
+          </div>
+
+          <hr class="border-kove my-3" />
+          <div class="small fw-semibold mb-2">Add Seasonal Rate (optional)</div>
+          <input name="seasonalLabel" type="text" class="form-control form-control-sm mb-2" placeholder="Peak Summer" />
+          <div class="row g-2 mb-2">
+            <div class="col-6"><input name="seasonalStart" type="date" class="form-control form-control-sm" /></div>
+            <div class="col-6"><input name="seasonalEnd" type="date" class="form-control form-control-sm" /></div>
+          </div>
+          <input name="seasonalPrice" type="number" min="10" class="form-control form-control-sm mb-3" placeholder="Nightly USD rate" />
+
+          <div class="small fw-semibold mb-2">Special Date Rate (optional)</div>
+          <div class="row g-2 mb-3">
+            <div class="col-6"><input name="specialDateKey" type="date" class="form-control form-control-sm" /></div>
+            <div class="col-6"><input name="specialPrice" type="number" min="10" class="form-control form-control-sm" placeholder="USD rate" /></div>
+          </div>
+
+          <button type="submit" class="btn btn-kove-pine btn-sm w-100">Save Rules &amp; Rates</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+

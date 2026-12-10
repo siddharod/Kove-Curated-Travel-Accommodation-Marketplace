@@ -22,7 +22,7 @@
     </button>
 
     <div class="collapse navbar-collapse" id="koveNavbar">
-      <ul class="navbar-nav me-auto ms-lg-4 gap-1 my-2 my-lg-0">
+      <ul class="navbar-nav me-auto ms-lg-3 gap-1 my-2 my-lg-0">
         <li class="nav-item">
           <a class="kove-nav-link <%= currentPath === '/listings' ? 'active' : '' %>" href="/listings">
             Explore
@@ -39,6 +39,13 @@
             </a>
           <% } %>
         </li>
+        <% if (currentUser && currentUser.isAdmin()) { %>
+          <li class="nav-item">
+            <a class="kove-nav-link <%= currentPath.startsWith('/admin') ? 'active' : '' %>" href="/admin">
+              Admin
+            </a>
+          </li>
+        <% } %>
         <li class="nav-item">
           <a class="kove-nav-link <%= currentPath === '/help' ? 'active' : '' %>" href="/help">
             Help
@@ -47,28 +54,139 @@
       </ul>
 
       <div class="d-flex align-items-center gap-2 flex-wrap">
+        <!-- Currency Selector -->
+        <div class="dropdown">
+          <button
+            class="btn btn-sm btn-kove-outline dropdown-toggle py-1 px-2"
+            type="button"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            aria-label="Display currency"
+            title="Display currency (bookings settle in USD)"
+          >
+            <i class="bi bi-globe2 me-1"></i><%= activeCurrency %>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end shadow-sm p-2" style="min-width: 210px;">
+            <div class="px-2 py-1 small text-kove-muted">Display currency (est.)</div>
+            <% Object.values(CURRENCIES).forEach((cur) => { %>
+              <form action="/preferences/currency" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                <input type="hidden" name="currency" value="<%= cur.code %>" />
+                <button
+                  type="submit"
+                  class="dropdown-item rounded-2 d-flex justify-content-between align-items-center small <%= activeCurrency === cur.code ? 'fw-bold text-kove-accent' : '' %>"
+                >
+                  <span><%= cur.code %> · <%= cur.label %></span>
+                  <span><%= cur.symbol %></span>
+                </button>
+              </form>
+            <% }) %>
+            <div class="px-2 pt-2 mt-1 border-top text-kove-muted" style="font-size: 0.72rem;">
+              Rate source: <%= fxSource.replace('_', ' ') %>. Settlement in USD.
+            </div>
+          </div>
+        </div>
+
+        <!-- Theme Switcher -->
+        <div class="dropdown">
+          <button
+            class="kove-icon-btn dropdown-toggle-no-caret"
+            type="button"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            aria-label="Theme preference"
+            title="Switch Light / Dark / System theme"
+          >
+            <i id="koveThemeIcon" class="bi bi-circle-half"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-sm p-1" style="min-width: 150px;">
+            <li>
+              <button type="button" class="dropdown-item rounded-2 small d-flex align-items-center gap-2" data-set-theme="light">
+                <i class="bi bi-sun"></i> Light
+              </button>
+            </li>
+            <li>
+              <button type="button" class="dropdown-item rounded-2 small d-flex align-items-center gap-2" data-set-theme="dark">
+                <i class="bi bi-moon-stars"></i> Dark
+              </button>
+            </li>
+            <li>
+              <button type="button" class="dropdown-item rounded-2 small d-flex align-items-center gap-2" data-set-theme="system">
+                <i class="bi bi-circle-half"></i> System
+              </button>
+            </li>
+          </ul>
+        </div>
+
         <% if (currentUser) { %>
+          <!-- Messages Link -->
+          <a
+            href="/messages"
+            class="kove-icon-btn"
+            aria-label="Messages"
+            title="Messages"
+          >
+            <i class="bi bi-chat-dots"></i>
+            <span id="navMessagesBadge" class="kove-badge-dot <%= unreadMessagesCount > 0 ? '' : 'd-none' %>">
+              <%= unreadMessagesCount %>
+            </span>
+          </a>
+
+          <!-- Notification Bell -->
+          <div class="dropdown">
+            <button
+              class="kove-icon-btn"
+              type="button"
+              data-bs-toggle="dropdown"
+              aria-expanded="false"
+              aria-label="Notifications"
+              title="Notifications"
+            >
+              <i class="bi bi-bell"></i>
+              <span id="navNotificationBadge" class="kove-badge-dot <%= unreadNotificationsCount > 0 ? '' : 'd-none' %>">
+                <%= unreadNotificationsCount %>
+              </span>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end shadow-sm p-0 mt-2" style="width: 310px;">
+              <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom border-kove">
+                <span class="fw-bold small">Notifications</span>
+                <a href="/notifications" class="small text-kove-accent fw-semibold">View all</a>
+              </div>
+              <% if (recentNotifications && recentNotifications.length > 0) { %>
+                <div class="list-group list-group-flush">
+                  <% recentNotifications.forEach((n) => { %>
+                    <a href="<%= n.link || '/notifications' %>" class="list-group-item list-group-item-action py-2 px-3">
+                      <div class="d-flex justify-content-between align-items-center">
+                        <span class="small fw-semibold text-truncate"><%= n.title %></span>
+                        <% if (!n.isRead) { %>
+                          <span class="badge rounded-pill bg-danger" style="font-size: 0.6rem;">New</span>
+                        <% } %>
+                      </div>
+                      <div class="text-kove-muted text-truncate" style="font-size: 0.76rem;"><%= n.message %></div>
+                    </a>
+                  <% }) %>
+                </div>
+              <% } else { %>
+                <div class="p-3 text-center small text-kove-muted">No notifications yet.</div>
+              <% } %>
+            </div>
+          </div>
+
           <a
             href="/wishlist"
-            class="kove-nav-link d-inline-flex align-items-center gap-1 <%= currentPath === '/wishlist' ? 'active' : '' %>"
+            class="kove-icon-btn"
             aria-label="Saved stays wishlist"
+            title="Wishlist"
           >
             <i class="bi bi-heart text-kove-accent"></i>
-            <span>Wishlist</span>
             <% if (wishlistIds && wishlistIds.size > 0) { %>
-              <span class="badge rounded-pill text-bg-dark"><%= wishlistIds.size %></span>
+              <span class="kove-badge-dot"><%= wishlistIds.size %></span>
             <% } %>
           </a>
 
-          <% if (currentUser.isHost()) { %>
-            <a href="/listings/new" class="btn btn-sm btn-kove-outline d-none d-md-inline-flex align-items-center gap-1">
-              <i class="bi bi-plus-lg"></i> List property
-            </a>
-          <% } %>
-
           <div class="dropdown">
             <button
-              class="kove-avatar-chip dropdown-toggle border"
+              class="kove-avatar-chip dropdown-toggle"
               type="button"
               data-bs-toggle="dropdown"
               aria-expanded="false"
@@ -82,19 +200,28 @@
               </span>
               <span class="d-none d-sm-inline"><%= currentUser.fullName.split(' ')[0] %></span>
             </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm border mt-2">
-              <li class="px-3 py-2 border-bottom">
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-2">
+              <li class="px-3 py-2 border-bottom border-kove">
                 <div class="fw-semibold small"><%= currentUser.fullName %></div>
                 <div class="text-kove-muted" style="font-size: 0.78rem;"><%= currentUser.email %></div>
               </li>
               <li><a class="dropdown-item py-2" href="/dashboard/guest"><i class="bi bi-suitcase-lg me-2"></i>Guest Dashboard</a></li>
+              <li><a class="dropdown-item py-2" href="/messages"><i class="bi bi-chat-dots me-2"></i>Messages</a></li>
+              <li><a class="dropdown-item py-2" href="/notifications"><i class="bi bi-bell me-2"></i>Notifications</a></li>
               <% if (currentUser.isHost()) { %>
                 <li><a class="dropdown-item py-2" href="/dashboard/host"><i class="bi bi-houses me-2"></i>Host Dashboard</a></li>
+                <li><a class="dropdown-item py-2" href="/dashboard/host/calendar"><i class="bi bi-calendar3 me-2"></i>Availability Calendar</a></li>
+                <li><a class="dropdown-item py-2" href="/dashboard/host/analytics"><i class="bi bi-bar-chart-line me-2"></i>Host Analytics</a></li>
                 <li><a class="dropdown-item py-2" href="/listings/new"><i class="bi bi-plus-circle me-2"></i>Create Listing</a></li>
+                <li><a class="dropdown-item py-2" href="/verification"><i class="bi bi-patch-check me-2"></i>Host Verification</a></li>
               <% } else { %>
                 <li><a class="dropdown-item py-2" href="/become-host"><i class="bi bi-key me-2"></i>Become a Host</a></li>
               <% } %>
+              <% if (currentUser.isAdmin()) { %>
+                <li><a class="dropdown-item py-2 fw-semibold text-kove-accent" href="/admin"><i class="bi bi-shield-lock me-2"></i>Admin Console</a></li>
+              <% } %>
               <li><a class="dropdown-item py-2" href="/wishlist"><i class="bi bi-heart me-2"></i>Wishlist</a></li>
+              <li><a class="dropdown-item py-2" href="/support"><i class="bi bi-life-preserver me-2"></i>Support Centre</a></li>
               <li><a class="dropdown-item py-2" href="/profile"><i class="bi bi-person-gear me-2"></i>Profile Settings</a></li>
               <li><hr class="dropdown-divider" /></li>
               <li>
@@ -115,4 +242,3 @@
     </div>
   </div>
 </nav>
-

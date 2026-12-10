@@ -4,6 +4,7 @@ const Review = require('../models/Review');
 const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
 const { wantsJson } = require('../middleware/auth');
+const { createNotification } = require('../utils/notificationService');
 
 exports.createReview = catchAsync(async (req, res, next) => {
   const listing = await Listing.findById(req.params.id);
@@ -35,7 +36,6 @@ exports.createReview = catchAsync(async (req, res, next) => {
     return res.redirect(`/listings/${listing._id}#reviews`);
   }
 
-  // Find a completed booking without an existing review
   const existingReviews = await Review.find({
     booking: { $in: completedBookings.map((b) => b._id) },
   }).select('booking');
@@ -60,6 +60,14 @@ exports.createReview = catchAsync(async (req, res, next) => {
   });
 
   await Review.recalculateListingRating(listing._id);
+
+  await createNotification({
+    recipientId: listing.host,
+    type: 'new_review',
+    title: `New ${req.body.rating}-Star Review`,
+    message: `${req.user.fullName} left a review on ${listing.title}.`,
+    link: `/listings/${listing._id}#reviews`,
+  });
 
   req.flash('success', 'Thank you! Your review has been published.');
   return res.redirect(`/listings/${listing._id}#reviews`);
@@ -87,4 +95,3 @@ exports.deleteReview = catchAsync(async (req, res) => {
   req.flash('success', 'Your review has been deleted.');
   return res.redirect(`/listings/${listingId}#reviews`);
 });
-

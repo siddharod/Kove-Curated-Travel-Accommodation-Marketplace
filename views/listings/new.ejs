@@ -3,7 +3,7 @@
   <div class="mb-4">
     <a href="/dashboard/host" class="small text-kove-secondary"><i class="bi bi-arrow-left me-1"></i> Back to Host Dashboard</a>
     <h1 class="h2 fw-bold mt-2 mb-1">List a New Property</h1>
-    <p class="text-kove-secondary mb-0">Provide accurate details, high-resolution images, and an approximate map pin.</p>
+    <p class="text-kove-secondary mb-0">Provide accurate details, pricing policies, high-resolution images, and an approximate map pin.</p>
   </div>
 
   <form
@@ -53,8 +53,25 @@
         <input id="country" name="country" type="text" class="form-control" required placeholder="Italy" />
       </div>
       <div class="col-md-4">
-        <label for="pricePerNight" class="form-label">Price per night (USD)</label>
+        <label for="pricePerNight" class="form-label">Base price / night (USD)</label>
         <input id="pricePerNight" name="pricePerNight" type="number" min="10" max="50000" class="form-control" required placeholder="320" />
+      </div>
+
+      <div class="col-md-4">
+        <label for="cancellationPolicy" class="form-label">Cancellation policy</label>
+        <select id="cancellationPolicy" name="cancellationPolicy" class="form-select">
+          <option value="flexible">Flexible (24h full refund)</option>
+          <option value="moderate" selected>Moderate (5d full / 24h 50%)</option>
+          <option value="strict">Strict (14d full / 7d 50%)</option>
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="weekendSurchargePercent" class="form-label">Weekend surcharge (%)</label>
+        <input id="weekendSurchargePercent" name="weekendSurchargePercent" type="number" min="0" max="100" value="10" class="form-control" />
+      </div>
+      <div class="col-md-4">
+        <label for="taxRatePercent" class="form-label">Occupancy tax (%)</label>
+        <input id="taxRatePercent" name="taxRatePercent" type="number" min="0" max="30" value="8" class="form-control" />
       </div>
 
       <div class="col-md-6">
@@ -66,17 +83,25 @@
         <input id="exactAddress" name="exactAddress" type="text" class="form-control" placeholder="Via Pasitea 142, Positano SA" />
       </div>
 
-      <div class="col-4">
+      <div class="col-6 col-md-2">
         <label for="maxGuests" class="form-label">Max guests</label>
         <input id="maxGuests" name="maxGuests" type="number" min="1" max="20" value="4" class="form-control" required />
       </div>
-      <div class="col-4">
+      <div class="col-6 col-md-2">
         <label for="bedrooms" class="form-label">Bedrooms</label>
         <input id="bedrooms" name="bedrooms" type="number" min="0" max="20" value="2" class="form-control" required />
       </div>
-      <div class="col-4">
+      <div class="col-4 col-md-2">
         <label for="bathrooms" class="form-label">Bathrooms</label>
         <input id="bathrooms" name="bathrooms" type="number" min="0.5" max="20" step="0.5" value="2" class="form-control" required />
+      </div>
+      <div class="col-4 col-md-3">
+        <label for="minNights" class="form-label">Min nights</label>
+        <input id="minNights" name="minNights" type="number" min="1" max="30" value="1" class="form-control" />
+      </div>
+      <div class="col-4 col-md-3">
+        <label for="maxNights" class="form-label">Max nights</label>
+        <input id="maxNights" name="maxNights" type="number" min="1" max="180" value="60" class="form-control" />
       </div>
 
       <div class="col-12 mt-4">
@@ -115,10 +140,9 @@
       </div>
     </div>
 
-    <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+    <div class="mt-4 pt-3 border-top border-kove d-flex justify-content-end gap-2">
       <a href="/dashboard/host" class="btn btn-kove-outline">Cancel</a>
       <button type="submit" class="btn btn-kove px-4" data-loading-text="Publishing property...">Publish Listing</button>
     </div>
   </form>
 </div>
-

@@ -34,6 +34,49 @@
   <%- include('../includes/categoryBar', { activeCategory: '' }) %>
 </section>
 
+<!-- Recommended For You -->
+<% if (recommendedListings && recommendedListings.length > 0) { %>
+  <section class="container mb-5">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <h2 class="kove-section-title">Recommended for You</h2>
+        <p class="kove-section-subtitle mb-0">Tailored selections shaped by your browsing interests and top-rated residences.</p>
+      </div>
+      <a href="/listings?sort=rating_desc" class="btn btn-sm btn-kove-outline d-none d-sm-inline-flex">View top rated</a>
+    </div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+      <% recommendedListings.forEach((listing) => { %>
+        <div class="col">
+          <%- include('../includes/listingCard', { listing }) %>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+<% } %>
+
+<!-- Recently Viewed -->
+<% if (recentlyViewed && recentlyViewed.length > 0) { %>
+  <section class="container mb-5">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <h2 class="kove-section-title">Recently Viewed</h2>
+        <p class="kove-section-subtitle mb-0">Pick up right where you left off.</p>
+      </div>
+      <form action="/dashboard/recently-viewed/clear" method="POST">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <button type="submit" class="btn btn-sm btn-kove-outline">Clear history</button>
+      </form>
+    </div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+      <% recentlyViewed.forEach((listing) => { %>
+        <div class="col">
+          <%- include('../includes/listingCard', { listing }) %>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+<% } %>
+
 <!-- Featured Stays -->
 <section class="container mb-5">
   <div class="d-flex justify-content-between align-items-end mb-4">
@@ -41,7 +84,7 @@
       <h2 class="kove-section-title">Featured Residences</h2>
       <p class="kove-section-subtitle mb-0">Hand-picked properties celebrated for design, hospitality, and location.</p>
     </div>
-    <a href="/listings?sort=rating_desc" class="btn btn-sm btn-kove-outline d-none d-sm-inline-flex">View top rated</a>
+    <a href="/listings" class="small fw-semibold text-kove-accent">Explore all <i class="bi bi-arrow-right"></i></a>
   </div>
   <% if (featuredListings && featuredListings.length > 0) { %>
     <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
@@ -78,7 +121,7 @@
             <div class="kove-destination-overlay">
               <h3 class="h5 fw-bold text-white mb-0"><%= dest._id.city %></h3>
               <div class="small text-white-50">
-                <%= dest._id.country %> · <%= dest.count %> stay<%= dest.count > 1 ? 's' : '' %> from $<%= dest.minPrice %>/night
+                <%= dest._id.country %> · <%= dest.count %> stay<%= dest.count > 1 ? 's' : '' %> from <%= formatPrice(dest.minPrice) %>/night
               </div>
             </div>
           </a>
@@ -88,7 +131,7 @@
   </section>
 <% } %>
 
-<!-- Trending Stays -->
+<!-- Trending & Recently Added -->
 <% if (trendingListings && trendingListings.length > 0) { %>
   <section class="container mb-5">
     <div class="d-flex justify-content-between align-items-end mb-4">
@@ -108,7 +151,6 @@
   </section>
 <% } %>
 
-<!-- Recently Added -->
 <% if (recentListings && recentListings.length > 0) { %>
   <section class="container mb-5">
     <div class="d-flex justify-content-between align-items-end mb-4">
@@ -128,7 +170,6 @@
   </section>
 <% } %>
 
-<!-- Recommended + Host CTA -->
 <section class="container mb-4">
   <div class="kove-surface p-4 p-lg-5 bg-kove-subtle border-0">
     <div class="row align-items-center g-4">
@@ -136,7 +177,7 @@
         <span class="badge rounded-pill text-bg-dark mb-2">Kove Host Studio</span>
         <h2 class="kove-section-title">Share an extraordinary space with thoughtful travelers.</h2>
         <p class="text-kove-secondary mb-0">
-          List your villa, cabin, or boutique apartment in minutes. Manage availability, guest reservations, and pricing from one dedicated host dashboard.
+          List your villa, cabin, or boutique apartment in minutes. Manage availability calendars, dynamic pricing, and reservations from one host studio.
         </p>
       </div>
       <div class="col-lg-4 text-lg-end">
@@ -147,4 +188,3 @@
     </div>
   </div>
 </section>
-

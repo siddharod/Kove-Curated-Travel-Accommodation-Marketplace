@@ -1,13 +1,17 @@
 const Listing = require('../models/Listing');
 const Booking = require('../models/Booking');
 const BookedDate = require('../models/BookedDate');
+const BlockedDate = require('../models/BlockedDate');
 const Review = require('../models/Review');
 const Wishlist = require('../models/Wishlist');
+const PropertyReport = require('../models/PropertyReport');
 const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
 const { searchQuerySchema } = require('../middleware/validate');
 const { parseUTCDate, todayUTC, enumerateNights } = require('../utils/dateUtils');
 const cloudinaryService = require('../utils/cloudinaryService');
+const { recordPropertyView } = require('../utils/recommendationService');
+const { wantsJson } = require('../middleware/auth');
 
 function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -81,7 +85,6 @@ exports.index = catchAsync(async (req, res) => {
     activeFilters.push(`${amenitiesList.length} amenities`);
   }
 
-  // Date availability filtering backed by confirmed bookings & BookedDate locks
   if (value.checkIn || value.checkOut) {
     const start = parseUTCDate(value.checkIn);
     const end = parseUTCDate(value.checkOut);
@@ -101,12 +104,14 @@ exports.index = catchAsync(async (req, res) => {
     }
 
     const nights = enumerateNights(start, end);
-    const unavailableListingIds = await BookedDate.distinct('listing', {
-      dateKey: { $in: nights },
-    });
+    const [bookedIds, blockedIds] = await Promise.all([
+      BookedDate.distinct('listing', { dateKey: { $in: nights } }),
+      BlockedDate.distinct('listing', { dateKey: { $in: nights } }),
+    ]);
 
-    if (unavailableListingIds.length > 0) {
-      filter._id = { $nin: unavailableListingIds };
+    const unavailableSet = new Set([...bookedIds.map(String), ...blockedIds.map(String)]);
+    if (unavailableSet.size > 0) {
+      filter._id = { $nin: [...unavailableSet] };
     }
     activeFilters.push(`${value.checkIn} → ${value.checkOut}`);
   }
@@ -141,6 +146,9 @@ exports.index = catchAsync(async (req, res) => {
     city: item.city,
     country: item.country,
     pricePerNight: item.pricePerNight,
+    displayPrice: res.locals.formatPrice
+      ? res.locals.formatPrice(item.pricePerNight)
+      : `$${item.pricePerNight}`,
     rating: item.averageRating,
     image: item.images && item.images[0] ? item.images[0].url : '',
     lat: item.geometry && item.geometry.coordinates ? item.geometry.coordinates[1] : 0,
@@ -149,6 +157,7 @@ exports.index = catchAsync(async (req, res) => {
 
   res.render('listings/index', {
     pageTitle: value.destination ? `Stays in ${value.destination}` : 'Explore Stays',
+    metaDescription: `Discover ${totalCount} curated residences${value.destination ? ` in ${value.destination}` : ''} on Kove.`,
     listings,
     totalCount,
     currentPage: page,
@@ -190,6 +199,11 @@ exports.createListing = catchAsync(async (req, res, next) => {
     address,
     exactAddress,
     pricePerNight,
+    weekendSurchargePercent,
+    taxRatePercent,
+    minNights,
+    maxNights,
+    cancellationPolicy,
     category,
     propertyType,
     maxGuests,
@@ -210,6 +224,11 @@ exports.createListing = catchAsync(async (req, res, next) => {
       address,
       exactAddress: exactAddress || '',
       pricePerNight: Number(pricePerNight),
+      weekendSurchargePercent: Number(weekendSurchargePercent || 0),
+      taxRatePercent: taxRatePercent !== undefined ? Number(taxRatePercent) : 8,
+      minNights: Number(minNights || 1),
+      maxNights: Number(maxNights || 60),
+      cancellationPolicy: cancellationPolicy || 'moderate',
       category,
       propertyType,
       maxGuests: Number(maxGuests),
@@ -233,26 +252,36 @@ exports.createListing = catchAsync(async (req, res, next) => {
 });
 
 exports.showListing = catchAsync(async (req, res, next) => {
-  const listing = await Listing.findById(req.params.id)
-    .populate('host', 'fullName avatar location bio isVerifiedHost createdAt');
+  const listing = await Listing.findById(req.params.id).populate(
+    'host',
+    'fullName avatar location bio isVerifiedHost createdAt'
+  );
 
   if (!listing || !listing.isActive) {
     return next(new AppError('Property listing not found.', 404));
   }
 
-  const [reviews, bookedDates, relatedListings] = await Promise.all([
+  await recordPropertyView({
+    userId: req.user ? req.user._id : null,
+    listingId: listing._id,
+    session: req.session,
+  });
+
+  const [reviews, bookedDates, blockedDates, similarListings] = await Promise.all([
     Review.find({ listing: listing._id })
       .sort({ createdAt: -1 })
       .populate('author', 'fullName avatar location')
       .lean(),
     BookedDate.find({ listing: listing._id }).select('dateKey -_id').lean(),
+    BlockedDate.find({ listing: listing._id }).select('dateKey -_id').lean(),
     Listing.find({
       _id: { $ne: listing._id },
       isActive: true,
       $or: [{ category: listing.category }, { country: listing.country }],
     })
-      .sort({ averageRating: -1 })
-      .limit(3)
+      .sort({ averageRating: -1, reviewCount: -1 })
+      .limit(4)
+      .populate('host', 'fullName isVerifiedHost')
       .lean(),
   ]);
 
@@ -284,13 +313,21 @@ exports.showListing = catchAsync(async (req, res, next) => {
   }
 
   const isOwner = Boolean(req.user && String(listing.host._id) === String(req.user._id));
+  const unavailableDateKeys = [
+    ...new Set([
+      ...bookedDates.map((d) => d.dateKey),
+      ...blockedDates.map((d) => d.dateKey),
+    ]),
+  ];
 
   res.render('listings/show', {
     pageTitle: `${listing.title} · ${listing.city}`,
+    metaDescription: listing.description.slice(0, 155),
+    ogImage: listing.images && listing.images[0] ? listing.images[0].url : '',
     listing,
     reviews,
-    bookedDateKeys: bookedDates.map((d) => d.dateKey),
-    relatedListings,
+    bookedDateKeys: unavailableDateKeys,
+    similarListings,
     isOwner,
     eligibleBookingForReview,
     userBookingsForListing,
@@ -343,6 +380,11 @@ exports.updateListing = catchAsync(async (req, res, next) => {
   listing.address = req.body.address;
   listing.exactAddress = req.body.exactAddress || '';
   listing.pricePerNight = Number(req.body.pricePerNight);
+  listing.weekendSurchargePercent = Number(req.body.weekendSurchargePercent || 0);
+  listing.taxRatePercent = req.body.taxRatePercent !== undefined ? Number(req.body.taxRatePercent) : 8;
+  listing.minNights = Number(req.body.minNights || 1);
+  listing.maxNights = Number(req.body.maxNights || 60);
+  listing.cancellationPolicy = req.body.cancellationPolicy || 'moderate';
   listing.category = req.body.category;
   listing.propertyType = req.body.propertyType;
   listing.maxGuests = Number(req.body.maxGuests);
@@ -390,7 +432,9 @@ exports.deleteListing = catchAsync(async (req, res) => {
     Review.deleteMany({ listing: listing._id }),
     Wishlist.deleteMany({ listing: listing._id }),
     BookedDate.deleteMany({ listing: listing._id }),
+    BlockedDate.deleteMany({ listing: listing._id }),
     Booking.deleteMany({ listing: listing._id }),
+    PropertyReport.deleteMany({ listing: listing._id }),
     cloudinaryService.deleteMultipleCloudinaryImages(listing.images),
   ]);
 
@@ -400,3 +444,42 @@ exports.deleteListing = catchAsync(async (req, res) => {
   return res.redirect('/dashboard/host');
 });
 
+exports.reportListing = catchAsync(async (req, res, next) => {
+  const listing = await Listing.findById(req.params.id);
+  if (!listing) {
+    return next(new AppError('Listing not found.', 404));
+  }
+
+  if (String(listing.host) === String(req.user._id)) {
+    const msg = 'You cannot report your own listing.';
+    if (wantsJson(req)) return res.status(400).json({ status: 'fail', message: msg });
+    req.flash('error', msg);
+    return res.redirect(`/listings/${listing._id}`);
+  }
+
+  const existingOpen = await PropertyReport.findOne({
+    listing: listing._id,
+    reporter: req.user._id,
+    status: { $in: ['open', 'reviewing'] },
+  });
+
+  if (existingOpen) {
+    const msg = 'You already have an open report under review for this property.';
+    if (wantsJson(req)) return res.status(409).json({ status: 'fail', message: msg });
+    req.flash('error', msg);
+    return res.redirect(`/listings/${listing._id}`);
+  }
+
+  await PropertyReport.create({
+    listing: listing._id,
+    reporter: req.user._id,
+    reason: req.body.reason,
+    description: req.body.description,
+  });
+
+  if (wantsJson(req)) {
+    return res.status(201).json({ status: 'success', message: 'Report submitted for trust & safety review.' });
+  }
+  req.flash('success', 'Thank you. Our trust & safety team has received your report.');
+  return res.redirect(`/listings/${listing._id}`);
+});

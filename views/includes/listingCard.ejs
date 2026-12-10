@@ -38,17 +38,22 @@
       </span>
     </div>
 
-    <a href="/listings/<%= listing._id %>" class="kove-card-title stretched-link-title">
+    <a href="/listings/<%= listing._id %>" class="kove-card-title">
       <%= listing.title %>
     </a>
 
-    <div class="kove-card-meta mb-2">
-      <%= listing.propertyType %> · Up to <%= listing.maxGuests %> guests · <%= listing.bedrooms %> bd
+    <div class="kove-card-meta mb-2 d-flex flex-wrap align-items-center gap-1">
+      <span><%= listing.propertyType %> · <%= listing.maxGuests %> guests · <%= listing.bedrooms %> bd</span>
+      <% if (listing.host && listing.host.isVerifiedHost) { %>
+        <span class="kove-verified-pill ms-auto" title="Platform-verified host">
+          <i class="bi bi-patch-check-fill"></i> Verified
+        </span>
+      <% } %>
     </div>
 
     <div class="kove-card-footer">
       <div class="kove-price">
-        $<%= listing.pricePerNight.toLocaleString() %> <span>/ night</span>
+        <%= formatPrice(listing.pricePerNight) %> <span>/ night</span>
       </div>
       <a href="/listings/<%= listing._id %>" class="small fw-semibold text-kove-accent">
         View stay <i class="bi bi-arrow-right"></i>
@@ -56,4 +61,3 @@
     </div>
   </div>
 </article>
-

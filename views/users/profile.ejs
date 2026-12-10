@@ -3,28 +3,54 @@
   <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
       <h1 class="h2 fw-bold mb-1">Account &amp; Profile</h1>
-      <p class="text-kove-secondary mb-0">Manage your public profile details and host preferences.</p>
+      <p class="text-kove-secondary mb-0">Manage your public profile details, verification, and preferences.</p>
     </div>
     <a href="/dashboard/guest" class="btn btn-kove-outline btn-sm">Back to Dashboard</a>
   </div>
 
-  <div class="kove-surface p-4 p-md-5">
-    <div class="d-flex align-items-center gap-3 pb-4 mb-4 border-bottom">
-      <div class="kove-avatar-circle" style="width: 64px; height: 64px; font-size: 1.4rem;">
-        <% if (user.avatar && user.avatar.url) { %>
-          <img src="<%= user.avatar.url %>" alt="<%= user.fullName %>" />
-        <% } else { %>
-          <%= user.fullName.charAt(0).toUpperCase() %>
-        <% } %>
-      </div>
-      <div>
-        <h2 class="h5 fw-bold mb-1"><%= user.fullName %></h2>
-        <div class="small text-kove-secondary"><%= user.email %></div>
-        <div class="mt-1 d-flex gap-2">
-          <% user.roles.forEach((role) => { %>
-            <span class="badge rounded-pill text-bg-dark text-capitalize"><%= role %></span>
-          <% }) %>
+  <div class="kove-surface p-4 p-md-5 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-4 mb-4 border-bottom border-kove">
+      <div class="d-flex align-items-center gap-3">
+        <div class="kove-avatar-circle" style="width: 64px; height: 64px; font-size: 1.4rem;">
+          <% if (user.avatar && user.avatar.url) { %>
+            <img src="<%= user.avatar.url %>" alt="<%= user.fullName %>" />
+          <% } else { %>
+            <%= user.fullName.charAt(0).toUpperCase() %>
+          <% } %>
         </div>
+        <div>
+          <h2 class="h5 fw-bold mb-1"><%= user.fullName %></h2>
+          <div class="small text-kove-secondary d-flex align-items-center gap-2">
+            <span><%= user.email %></span>
+            <% if (user.emailVerified) { %>
+              <span class="kove-status-badge kove-status-approved">Email Verified</span>
+            <% } else { %>
+              <span class="kove-status-badge kove-status-pending">Unverified Email</span>
+            <% } %>
+          </div>
+          <div class="mt-2 d-flex flex-wrap gap-2">
+            <% user.roles.forEach((role) => { %>
+              <span class="badge rounded-pill text-bg-dark text-capitalize"><%= role %></span>
+            <% }) %>
+            <% if (user.isVerifiedHost) { %>
+              <span class="kove-verified-pill"><i class="bi bi-patch-check-fill"></i> Verified Host</span>
+            <% } %>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <% if (!user.emailVerified) { %>
+          <form action="/resend-verification" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <button type="submit" class="btn btn-sm btn-kove-outline">Resend Verification Email</button>
+          </form>
+        <% } %>
+        <% if (user.isHost()) { %>
+          <a href="/verification" class="btn btn-sm btn-kove-pine">
+            <i class="bi bi-patch-check me-1"></i> Host Verification
+          </a>
+        <% } %>
       </div>
     </div>
 
@@ -66,4 +92,3 @@
     </form>
   </div>
 </div>
-
